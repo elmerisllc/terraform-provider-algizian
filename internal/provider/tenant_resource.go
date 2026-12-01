@@ -108,7 +108,7 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"providers": schema.SetAttribute{
 				Optional: true, Computed: true, ElementType: types.StringType,
-				Description:   "Sign-in providers offered: `google`, `microsoft`, `apple`, `email`. Default: all of them. See the `algizian_providers` data source.",
+				Description:   "Sign-in providers offered: `google`, `microsoft`, `apple`, `discord`, `github`, `twitch`, `linkedin`, `steam`, `email`. Default: google, microsoft and apple; the others are opt-in. See the `algizian_providers` data source.",
 				PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
 			},
 			"branding": schema.SingleNestedAttribute{

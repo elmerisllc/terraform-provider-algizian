@@ -49,7 +49,7 @@ resource "algizian_tenant" "scratch" {
 - `locked` (Boolean) Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`.
 - `name` (String) Display name of the tenant (1 to 80 characters). Defaults to the branding display name, else the slug.
 - `org` (String) Organization slug. Defaults to the provider `org`. A tenant cannot move between organizations.
-- `providers` (Set of String) Sign-in providers offered: `google`, `microsoft`, `apple`, `email`. Default: all of them. See the `algizian_providers` data source.
+- `providers` (Set of String) Sign-in providers offered: `google`, `microsoft`, `apple`, `discord`, `github`, `twitch`, `linkedin`, `steam`, `email`. Default: google, microsoft and apple; the others are opt-in. See the `algizian_providers` data source.
 - `slug` (String) The tenant name in `<slug>.algizian.com` (4 to 40 characters). Assigned when the tenant is created under an organization; set it only with a platform token. Cannot be changed.
 - `tags` (Map of String) Free labels (at most 20; keys start with a letter and use `a-z 0-9 . _ : -`, values up to 256 characters). Algizian never reads them. The map replaces the object's tags as a whole; set `{}` to clear them.
 

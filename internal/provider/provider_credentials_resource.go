@@ -44,8 +44,8 @@ func (r *providerCredentialsResource) Metadata(_ context.Context, req resource.M
 
 func (r *providerCredentialsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Use the tenant's own Google, Microsoft or Apple app, so the consent screen shows your name. " +
-			"**The provider's `sub` changes with the app** (Microsoft per app registration, Apple per team, Google not at all): " +
+		Description: "Use the tenant's own Google, Microsoft, Apple, Discord, GitHub, Twitch or LinkedIn app, so the consent screen shows your name. " +
+			"**The provider's `sub` changes with the app** (Microsoft per app registration, Apple per team, LinkedIn per app, Google, Discord, GitHub and Twitch not at all): " +
 			"after switching, existing users re-match only by verified email. Decide before users exist. " +
 			"Register the redirect URIs that `GET /tenants/{t}/providers` lists (every sign-in host of the tenant). " +
 			"Secrets are stored encrypted by Algizian and never returned, so they live in the Terraform state (sensitive).",
@@ -53,11 +53,11 @@ func (r *providerCredentialsResource) Schema(_ context.Context, _ resource.Schem
 			"id":     schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant": schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"provider_name": schema.StringAttribute{
-				Required: true, Description: "`google`, `microsoft` or `apple`.",
-				Validators:    []validator.String{stringvalidator.OneOf("google", "microsoft", "apple")},
+				Required: true, Description: "`google`, `microsoft`, `apple`, `discord`, `github`, `twitch` or `linkedin`.",
+				Validators:    []validator.String{stringvalidator.OneOf("google", "microsoft", "apple", "discord", "github", "twitch", "linkedin")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"client_id":          schema.StringAttribute{Required: true, Description: "Google: `123-abc.apps.googleusercontent.com`; Microsoft: the application (client) id; Apple: the Services ID."},
+			"client_id":          schema.StringAttribute{Required: true, Description: "Google: `123-abc.apps.googleusercontent.com`; Microsoft: the application (client) id; Apple: the Services ID; Discord, GitHub, Twitch, LinkedIn: the client id of the app."},
 			"client_secret":      schema.StringAttribute{Optional: true, Sensitive: true, Description: "Google and Microsoft."},
 			"team_id":            schema.StringAttribute{Optional: true, Description: "Apple."},
 			"key_id":             schema.StringAttribute{Optional: true, Description: "Apple."},
@@ -83,6 +83,10 @@ func (r *providerCredentialsResource) ValidateConfig(ctx context.Context, req re
 	}{
 		"google":    {{"client_secret", m.ClientSecret}},
 		"microsoft": {{"client_secret", m.ClientSecret}},
+		"discord":   {{"client_secret", m.ClientSecret}},
+		"github":    {{"client_secret", m.ClientSecret}},
+		"twitch":    {{"client_secret", m.ClientSecret}},
+		"linkedin":  {{"client_secret", m.ClientSecret}},
 		"apple":     {{"team_id", m.TeamID}, {"key_id", m.KeyID}, {"private_key", m.PrivateKey}},
 	}
 	for _, f := range need[m.Provider.ValueString()] {
