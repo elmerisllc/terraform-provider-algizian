@@ -21,6 +21,9 @@ resource "algizian_tenant" "myapp" {
   # Set this to false and apply first to retire one. Temporary test tenants leave it off.
   locked = true
 
+  # Scopes one authorization or token request may carry (default 100, at most 500).
+  max_scopes_per_request = 100
+
   branding = {
     display_name  = "MyApp"
     primary_color = "#1f6feb"
@@ -47,6 +50,7 @@ resource "algizian_tenant" "scratch" {
 
 - `branding` (Attributes) Sign-in page branding. An attribute removed from the configuration is cleared. (see [below for nested schema](#nestedatt--branding))
 - `locked` (Boolean) Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`.
+- `max_scopes_per_request` (Number) Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters.
 - `name` (String) Display name of the tenant (1 to 80 characters). Defaults to the branding display name, else the slug.
 - `org` (String) Organization slug. Defaults to the provider `org`. A tenant cannot move between organizations.
 - `providers` (Set of String) Sign-in providers offered: `google`, `microsoft`, `apple`, `discord`, `github`, `twitch`, `linkedin`, `steam`, `email`. Default: google, microsoft and apple; the others are opt-in. See the `algizian_providers` data source.

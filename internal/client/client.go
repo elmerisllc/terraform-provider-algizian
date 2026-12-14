@@ -155,16 +155,19 @@ func (c *Client) Do(ctx context.Context, method, path string, in, out any) error
 // ---- data shapes
 
 type Tenant struct {
-	Slug         string            `json:"slug"`
-	Name         string            `json:"name"`
-	Issuer       string            `json:"issuer"`
-	Org          string            `json:"org"`
-	Branding     map[string]any    `json:"branding"`
-	Providers    []string          `json:"providers"`
-	Tags         map[string]string `json:"tags"`
-	Locked       bool              `json:"locked"`
-	CreatedAt    string            `json:"createdAt"`
-	CustomDomain *CustomDomain     `json:"customDomain"`
+	Slug      string            `json:"slug"`
+	Name      string            `json:"name"`
+	Issuer    string            `json:"issuer"`
+	Org       string            `json:"org"`
+	Branding  map[string]any    `json:"branding"`
+	Providers []string          `json:"providers"`
+	Tags      map[string]string `json:"tags"`
+	Locked    bool              `json:"locked"`
+	Limits    struct {
+		MaxScopesPerRequest int64 `json:"maxScopesPerRequest"`
+	} `json:"limits"`
+	CreatedAt    string        `json:"createdAt"`
+	CustomDomain *CustomDomain `json:"customDomain"`
 }
 
 type CustomDomain struct {

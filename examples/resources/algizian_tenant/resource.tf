@@ -6,6 +6,9 @@ resource "algizian_tenant" "myapp" {
   # Set this to false and apply first to retire one. Temporary test tenants leave it off.
   locked = true
 
+  # Scopes one authorization or token request may carry (default 100, at most 500).
+  max_scopes_per_request = 100
+
   branding = {
     display_name  = "MyApp"
     primary_color = "#1f6feb"

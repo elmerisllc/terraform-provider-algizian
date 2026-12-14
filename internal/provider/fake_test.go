@@ -144,7 +144,7 @@ func (f *fakeAPI) createTenant(slug, org string, body map[string]any) {
 	if tg, ok := body["tags"].(map[string]any); ok {
 		tags = tg
 	}
-	t := map[string]any{"slug": slug, "tags": tags, "name": name, "issuer": "https://" + slug + ".algizian.test", "branding": branding, "providers": providers, "locked": body["locked"] == true, "createdAt": time.Now().UTC().Format(time.RFC3339)}
+	t := map[string]any{"slug": slug, "tags": tags, "name": name, "issuer": "https://" + slug + ".algizian.test", "branding": branding, "providers": providers, "locked": body["locked"] == true, "limits": limitsOf(nil, body["limits"]), "createdAt": time.Now().UTC().Format(time.RFC3339)}
 	if org != "" {
 		t["org"] = org
 	}
@@ -174,6 +174,9 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		}
 		if v, ok := body["locked"]; ok {
 			t["locked"] = v
+		}
+		if v, ok := body["limits"]; ok {
+			t["limits"] = limitsOf(t["limits"], v)
 		}
 		if b, ok := body["branding"].(map[string]any); ok {
 			cur := t["branding"].(map[string]any)
@@ -415,4 +418,18 @@ func canonTag(t string) string {
 		}
 	}
 	return strings.Join(parts, "-")
+}
+
+// limitsOf merges a limits patch into the stored limits (default maxScopesPerRequest 100), like the API.
+func limitsOf(cur, patch any) map[string]any {
+	out := map[string]any{"maxScopesPerRequest": float64(100)}
+	if c, ok := cur.(map[string]any); ok {
+		out = c
+	}
+	if p, ok := patch.(map[string]any); ok {
+		for k, v := range p {
+			out[k] = v
+		}
+	}
+	return out
 }

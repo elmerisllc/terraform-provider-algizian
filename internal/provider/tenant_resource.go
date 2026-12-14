@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
@@ -28,6 +29,9 @@ var (
 
 func NewTenantResource() resource.Resource { return &tenantResource{} }
 
+// defaultMaxScopes is the server default for limits.maxScopesPerRequest.
+const defaultMaxScopes int64 = 100
+
 type tenantResource struct{ d *Data }
 
 type tenantModel struct {
@@ -39,6 +43,7 @@ type tenantModel struct {
 	Branding  types.Object `tfsdk:"branding"`
 	Tags      types.Map    `tfsdk:"tags"`
 	Locked    types.Bool   `tfsdk:"locked"`
+	MaxScopes types.Int64  `tfsdk:"max_scopes_per_request"`
 	Issuer    types.String `tfsdk:"issuer"`
 	CreatedAt types.String `tfsdk:"created_at"`
 }
@@ -116,10 +121,11 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Description: "Sign-in page branding. An attribute removed from the configuration is cleared.",
 				Attributes:  brand,
 			},
-			"locked":     schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false), Description: "Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`."},
-			"tags":       schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
-			"issuer":     schema.StringAttribute{Computed: true, Description: "The default issuer `https://<slug>.algizian.com`. With an active custom domain the issuer is the custom host, see `algizian_custom_domain`.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"created_at": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"max_scopes_per_request": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(defaultMaxScopes), Description: "Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters."},
+			"locked":                 schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false), Description: "Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`."},
+			"tags":                   schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
+			"issuer":                 schema.StringAttribute{Computed: true, Description: "The default issuer `https://<slug>.algizian.com`. With an active custom domain the issuer is the custom host, see `algizian_custom_domain`.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"created_at":             schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		},
 	}
 }
@@ -182,6 +188,7 @@ func fillFromAPI(m *tenantModel, t *client.Tenant, keepBranding bool) {
 	m.Providers = setOf(t.Providers)
 	m.Tags = tagsToMap(t.Tags)
 	m.Locked = types.BoolValue(t.Locked)
+	m.MaxScopes = types.Int64Value(t.Limits.MaxScopesPerRequest)
 	m.Issuer = types.StringValue(t.Issuer)
 	m.CreatedAt = types.StringValue(t.CreatedAt)
 	if !keepBranding {
@@ -215,6 +222,9 @@ func (r *tenantResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	if plan.Locked.ValueBool() {
 		body["locked"] = true
+	}
+	if !plan.MaxScopes.IsUnknown() && !plan.MaxScopes.IsNull() && plan.MaxScopes.ValueInt64() != defaultMaxScopes {
+		body["limits"] = map[string]any{"maxScopesPerRequest": plan.MaxScopes.ValueInt64()}
 	}
 	if tg, d := tagsFromMap(ctx, plan.Tags); len(tg) > 0 {
 		body["tags"] = tg
@@ -276,6 +286,9 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if !plan.Locked.IsUnknown() && !plan.Locked.Equal(st.Locked) {
 		body["locked"] = plan.Locked.ValueBool()
 	}
+	if !plan.MaxScopes.IsUnknown() && !plan.MaxScopes.Equal(st.MaxScopes) {
+		body["limits"] = map[string]any{"maxScopesPerRequest": plan.MaxScopes.ValueInt64()}
+	}
 	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(st.Tags) {
 		tg, d := tagsFromMap(ctx, plan.Tags)
 		resp.Diagnostics.Append(d...)
@@ -317,6 +330,9 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 		}
 		if plan.Locked.IsUnknown() {
 			plan.Locked = st.Locked
+		}
+		if plan.MaxScopes.IsUnknown() {
+			plan.MaxScopes = st.MaxScopes
 		}
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)

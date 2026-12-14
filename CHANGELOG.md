@@ -4,6 +4,10 @@ All notable changes to this provider. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-14
+
+- `algizian_tenant` has a new `max_scopes_per_request` argument: how many scopes one authorization or token request may carry (default 100, at most 500). Needs the server with the per-tenant scope limit; an older server answers 400 to the field.
+
 ## 0.3.0 - 2026-12-14
 
 - `algizian_client` has a new `required_scopes` argument: scopes the person cannot switch off on the consent screen (the consent screen now shows one switch per scope; the tenant catalog's `essential` scopes and `openid` are required as well).

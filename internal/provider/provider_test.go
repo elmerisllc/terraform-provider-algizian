@@ -471,6 +471,20 @@ func TestTenantLock(t *testing.T) {
 	})
 }
 
+func TestTenantMaxScopesPerRequest(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	cfgN := func(body string) string { return cfg(f, `resource "algizian_tenant" "t" {`+body+`}`) }
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfgN(``), Check: resource.TestCheckResourceAttr("algizian_tenant.t", "max_scopes_per_request", "100")},
+			{Config: cfgN(`max_scopes_per_request = 300`), Check: resource.TestCheckResourceAttr("algizian_tenant.t", "max_scopes_per_request", "300")},
+			{Config: cfgN(`max_scopes_per_request = 50`), Check: resource.TestCheckResourceAttr("algizian_tenant.t", "max_scopes_per_request", "50")},
+		},
+	})
+}
+
 func TestTenantIsUnlockedByDefault(t *testing.T) {
 	f := newFake()
 	defer f.srv.Close()
