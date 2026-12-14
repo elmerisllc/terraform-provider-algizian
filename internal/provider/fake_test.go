@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -20,13 +21,14 @@ type fakeAPI struct {
 	clients  map[string]map[string]any // by tenant/id
 	own      map[string]map[string]any // tenant/provider -> credentials
 	email    map[string]map[string]any
+	scopes   map[string]map[string]any // tenant -> the catalog as the API answers it
 	accounts map[string]map[string]any // org/id
 	tokens   map[string]map[string]any // org/id
 	refresh  map[string]int
 }
 
 func newFake() *fakeAPI {
-	f := &fakeAPI{tenants: map[string]map[string]any{}, clients: map[string]map[string]any{}, own: map[string]map[string]any{}, email: map[string]map[string]any{},
+	f := &fakeAPI{tenants: map[string]map[string]any{}, clients: map[string]map[string]any{}, own: map[string]map[string]any{}, email: map[string]map[string]any{}, scopes: map[string]map[string]any{},
 		accounts: map[string]map[string]any{}, tokens: map[string]map[string]any{}, refresh: map[string]int{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	return f
@@ -283,6 +285,35 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		} else {
 			out(200, map[string]any{"configured": false})
 		}
+	case rest == "scopes" && m == "PUT":
+		list := []any{}
+		names := []string{}
+		in, _ := body["scopes"].(map[string]any)
+		for k := range in {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		for _, k := range names {
+			e := in[k].(map[string]any)
+			desc := map[string]any{}
+			for tag, text := range e["description"].(map[string]any) {
+				desc[canonTag(tag)] = text // the API writes canonical language tags
+			}
+			list = append(list, map[string]any{"scope": k, "description": desc, "essential": e["essential"] == true})
+		}
+		var dl any
+		if v, ok := body["defaultLanguage"].(string); ok {
+			dl = canonTag(v)
+		}
+		cur := map[string]any{"defaultLanguage": dl, "scopes": list}
+		f.scopes[slug] = cur
+		out(200, cur)
+	case rest == "scopes" && m == "GET":
+		if c, ok := f.scopes[slug]; ok {
+			out(200, c)
+		} else {
+			out(200, map[string]any{"defaultLanguage": nil, "scopes": []any{}})
+		}
 	case rest == "email" && m == "DELETE":
 		delete(f.email, slug)
 		w.WriteHeader(204)
@@ -366,4 +397,15 @@ func hasTags(have any, filters []string) bool {
 		}
 	}
 	return true
+}
+
+// canonTag mimics the API: language lower case, two-letter region upper case.
+func canonTag(t string) string {
+	parts := strings.Split(strings.ToLower(t), "-")
+	for i := 1; i < len(parts); i++ {
+		if len(parts[i]) == 2 {
+			parts[i] = strings.ToUpper(parts[i])
+		}
+	}
+	return strings.Join(parts, "-")
 }

@@ -114,6 +114,7 @@ func (p *algizianProvider) Resources(context.Context) []func() resource.Resource
 		NewClientResource,
 		NewProviderCredentialsResource,
 		NewEmailSettingsResource,
+		NewScopeCatalogResource,
 		NewServiceAccountResource,
 		NewServiceAccountTokenResource,
 	}

@@ -477,3 +477,53 @@ func TestTenantIsUnlockedByDefault(t *testing.T) {
 		},
 	})
 }
+
+func TestScopeCatalog(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_scope_catalog" "c" {
+  tenant           = algizian_tenant.t.slug
+  default_language = "en"
+  scopes = {
+    "invoices:read"   = { description = { en = "See your invoices" } }
+    "invoices:manage" = { description = { en = "Change invoice due dates", "de-at" = "Faelligkeiten aendern" }, essential = true }
+  }
+}`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_scope_catalog.c", "scopes.invoices:read.essential", "false"),
+					resource.TestCheckResourceAttr("algizian_scope_catalog.c", "scopes.invoices:manage.essential", "true"),
+					resource.TestCheckResourceAttr("algizian_scope_catalog.c", "scopes.invoices:manage.description.de-at", "Faelligkeiten aendern"),
+				),
+			},
+			{
+				// the next plan is empty although the API spells the tag de-AT
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_scope_catalog" "c" {
+  tenant           = algizian_tenant.t.slug
+  default_language = "en"
+  scopes = {
+    "invoices:read" = { description = { en = "See your invoices" } }
+    "invoices:manage" = { description = { en = "Change invoice due dates", "de-at" = "Faelligkeiten aendern" }, essential = true }
+  }
+}`),
+				PlanOnly: true,
+			},
+			{
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_scope_catalog" "c" {
+  tenant = algizian_tenant.t.slug
+  scopes = { "files:read" = { description = { fr = "Voir les fichiers" } } }
+}`),
+				Check: resource.TestCheckResourceAttr("algizian_scope_catalog.c", "scopes.%", "1"),
+			},
+		},
+	})
+}

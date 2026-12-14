@@ -1,0 +1,1 @@
+terraform import algizian_scope_catalog.myapp k3x9q2a

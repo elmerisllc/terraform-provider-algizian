@@ -73,7 +73,7 @@ One API token, from `ALGIZIAN_TOKEN` or the `token` argument. The normal case is
 
 ## Resources and data sources
 
-Resources: `algizian_tenant`, `algizian_custom_domain`, `algizian_client`, `algizian_provider_credentials`, `algizian_email_settings`, `algizian_service_account`, `algizian_service_account_token`. Data sources: `algizian_tenant`, `algizian_tenants` (filter by tags), `algizian_providers`.
+Resources: `algizian_tenant`, `algizian_custom_domain`, `algizian_client`, `algizian_provider_credentials`, `algizian_email_settings`, `algizian_scope_catalog`, `algizian_service_account`, `algizian_service_account_token`. Data sources: `algizian_tenant`, `algizian_tenants` (filter by tags), `algizian_providers`.
 
 ## Things to know
 

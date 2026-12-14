@@ -325,6 +325,31 @@ func (c *Client) DeleteEmail(ctx context.Context, slug string) error {
 	return c.Do(ctx, http.MethodDelete, tenantPath(slug)+"/email", nil, nil)
 }
 
+// ---- scope catalog
+
+// ScopeEntry is one scope of a tenant's catalog: its description per language tag and whether the app needs it.
+type ScopeEntry struct {
+	Scope       string            `json:"scope"`
+	Description map[string]string `json:"description"`
+	Essential   bool              `json:"essential"`
+}
+
+// ScopeCatalog is the whole catalog of a tenant.
+type ScopeCatalog struct {
+	DefaultLanguage *string      `json:"defaultLanguage"`
+	Scopes          []ScopeEntry `json:"scopes"`
+}
+
+func (c *Client) GetScopeCatalog(ctx context.Context, slug string) (*ScopeCatalog, error) {
+	var out ScopeCatalog
+	return &out, c.Do(ctx, http.MethodGet, tenantPath(slug)+"/scopes", nil, &out)
+}
+
+// ReplaceScopeCatalog replaces the whole catalog: scopes that are not in the body are removed.
+func (c *Client) ReplaceScopeCatalog(ctx context.Context, slug string, body map[string]any) error {
+	return c.Do(ctx, http.MethodPut, tenantPath(slug)+"/scopes", body, nil)
+}
+
 // ---- organizations: service accounts and tokens
 
 func orgPath(org string) string { return "/orgs/" + url.PathEscape(org) }

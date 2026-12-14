@@ -4,6 +4,7 @@ All notable changes to this provider. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+- New resource `algizian_scope_catalog`: the plain-words descriptions of a tenant's own scopes (per language, with a default language and an `essential` flag) that the consent screen shows instead of the raw scope name. It owns the whole catalog; destroying it empties the catalog. Import with the tenant slug.
 - `algizian_provider_credentials` accepts the providers `discord`, `github`, `twitch` and `linkedin` (client id and client secret); `algizian_tenant.providers` documents the opt-in providers.
 
 - Documented installing a release without the Registry (download, verify the signature, local plugin folder) and added the public signing key as `KEYS.asc`.

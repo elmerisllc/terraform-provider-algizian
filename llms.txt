@@ -12,6 +12,7 @@
 - [algizian_client](docs/resources/client.md): OIDC client
 - [algizian_provider_credentials](docs/resources/provider_credentials.md): own Google, Microsoft, Apple, Discord, GitHub, Twitch or LinkedIn app
 - [algizian_email_settings](docs/resources/email_settings.md): email-code sign-in
+- [algizian_scope_catalog](docs/resources/scope_catalog.md): plain-words descriptions of a tenant's scopes for the consent screen
 - [algizian_service_account](docs/resources/service_account.md) and [algizian_service_account_token](docs/resources/service_account_token.md)
 
 ## Data sources
