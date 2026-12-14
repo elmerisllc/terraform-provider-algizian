@@ -30,16 +30,17 @@ func NewClientResource() resource.Resource { return &clientResource{} }
 type clientResource struct{ d *Data }
 
 type clientModel struct {
-	ID           types.String `tfsdk:"id"`
-	Tenant       types.String `tfsdk:"tenant"`
-	Name         types.String `tfsdk:"name"`
-	RedirectURIs types.List   `tfsdk:"redirect_uris"`
-	Type         types.String `tfsdk:"type"`
-	FirstParty   types.Bool   `tfsdk:"first_party"`
-	GrantTypes   types.Set    `tfsdk:"grant_types"`
-	Tags         types.Map    `tfsdk:"tags"`
-	ClientSecret types.String `tfsdk:"client_secret"`
-	Registration types.String `tfsdk:"registration"`
+	ID             types.String `tfsdk:"id"`
+	Tenant         types.String `tfsdk:"tenant"`
+	Name           types.String `tfsdk:"name"`
+	RedirectURIs   types.List   `tfsdk:"redirect_uris"`
+	Type           types.String `tfsdk:"type"`
+	FirstParty     types.Bool   `tfsdk:"first_party"`
+	GrantTypes     types.Set    `tfsdk:"grant_types"`
+	RequiredScopes types.Set    `tfsdk:"required_scopes"`
+	Tags           types.Map    `tfsdk:"tags"`
+	ClientSecret   types.String `tfsdk:"client_secret"`
+	Registration   types.String `tfsdk:"registration"`
 }
 
 func (r *clientResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -70,6 +71,11 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Default:     setdefault.StaticValue(setOf([]string{"authorization_code", "refresh_token"})),
 				Description: "`authorization_code` and/or `refresh_token`.",
 			},
+			"required_scopes": schema.SetAttribute{
+				Optional: true, Computed: true, ElementType: types.StringType,
+				Default:     setdefault.StaticValue(setOf([]string{})),
+				Description: "Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false.",
+			},
 			"tags": schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
 			"client_secret": schema.StringAttribute{
 				Computed: true, Sensitive: true,
@@ -93,6 +99,7 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 	m.Type = types.StringValue(c.Type)
 	m.FirstParty = types.BoolValue(c.FirstParty)
 	m.GrantTypes = setOf(c.GrantTypes)
+	m.RequiredScopes = setOf(c.RequiredScopes)
 	m.Tags = tagsToMap(c.Tags)
 	m.Registration = types.StringValue(c.Registration)
 }
@@ -107,12 +114,14 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	resp.Diagnostics.Append(d...)
 	grants, d := stringSet(ctx, plan.GrantTypes)
 	resp.Diagnostics.Append(d...)
+	required, d := stringSet(ctx, plan.RequiredScopes)
+	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "type": plan.Type.ValueString(),
-		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants,
+		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
 	}
 	tg, d := tagsFromMap(ctx, plan.Tags)
 	resp.Diagnostics.Append(d...)
@@ -159,11 +168,13 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	resp.Diagnostics.Append(d...)
 	grants, d := stringSet(ctx, plan.GrantTypes)
 	resp.Diagnostics.Append(d...)
+	required, d := stringSet(ctx, plan.RequiredScopes)
+	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	body := map[string]any{
-		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants,
+		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
 	}
 	if !plan.Tags.IsUnknown() {
 		tg, d := tagsFromMap(ctx, plan.Tags)

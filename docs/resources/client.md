@@ -27,6 +27,16 @@ resource "algizian_client" "mobile" {
   redirect_uris = ["com.example.myapp:/oauth2redirect"]
 }
 
+# A third-party style client: people see the consent screen with a switch per scope,
+# and the scopes listed here cannot be switched off.
+resource "algizian_client" "partner" {
+  tenant          = algizian_tenant.myapp.slug
+  name            = "Partner app"
+  redirect_uris   = ["https://partner.example.com/callback"]
+  first_party     = false
+  required_scopes = ["invoices:read"]
+}
+
 output "web_client_id" {
   value = algizian_client.web.id
 }
@@ -50,6 +60,7 @@ output "web_client_secret" {
 
 - `first_party` (Boolean) A first-party client skips the consent screen.
 - `grant_types` (Set of String) `authorization_code` and/or `refresh_token`.
+- `required_scopes` (Set of String) Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false.
 - `tags` (Map of String) Free labels (at most 20; keys start with a letter and use `a-z 0-9 . _ : -`, values up to 256 characters). Algizian never reads them. The map replaces the object's tags as a whole; set `{}` to clear them.
 - `type` (String) `public` (browser and mobile apps, no secret) or `confidential` (server-side, has a secret). Cannot be changed.
 

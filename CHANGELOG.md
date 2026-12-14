@@ -4,6 +4,10 @@ All notable changes to this provider. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-14
+
+- `algizian_client` has a new `required_scopes` argument: scopes the person cannot switch off on the consent screen (the consent screen now shows one switch per scope; the tenant catalog's `essential` scopes and `openid` are required as well).
+
 ## 0.2.0 - 2026-12-14
 
 - New resource `algizian_scope_catalog`: the plain-words descriptions of a tenant's own scopes (per language, with a default language and an `essential` flag) that the consent screen shows instead of the raw scope name. It owns the whole catalog; destroying it empties the catalog. Import with the tenant slug.

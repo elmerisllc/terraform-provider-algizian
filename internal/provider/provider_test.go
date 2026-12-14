@@ -168,6 +168,7 @@ resource "algizian_client" "mobile" {
   redirect_uris = ["com.example.app:/cb"]
 }`),
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_client.mobile", "required_scopes.#", "0"),
 					resource.TestMatchResourceAttr("algizian_client.web", "client_secret", regexp.MustCompile(`^cs_c_`)),
 					resource.TestCheckNoResourceAttr("algizian_client.mobile", "client_secret"),
 					resource.TestCheckResourceAttr("algizian_client.mobile", "type", "public"),
@@ -186,10 +187,13 @@ resource "algizian_client" "web" {
 }
 resource "algizian_client" "mobile" {
   tenant        = algizian_tenant.t.slug
-  name          = "Mobile"
-  redirect_uris = ["com.example.app:/cb"]
+  name            = "Mobile"
+  redirect_uris   = ["com.example.app:/cb"]
+  first_party     = false
+  required_scopes = ["email"]
 }`),
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_client.mobile", "required_scopes.#", "1"),
 					resource.TestCheckResourceAttr("algizian_client.web", "name", "Web app"),
 					resource.TestCheckResourceAttr("algizian_client.web", "redirect_uris.#", "2"),
 					resource.TestMatchResourceAttr("algizian_client.web", "client_secret", regexp.MustCompile(`^cs_c_`)),

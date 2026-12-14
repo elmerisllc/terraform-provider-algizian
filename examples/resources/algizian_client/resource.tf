@@ -12,6 +12,16 @@ resource "algizian_client" "mobile" {
   redirect_uris = ["com.example.myapp:/oauth2redirect"]
 }
 
+# A third-party style client: people see the consent screen with a switch per scope,
+# and the scopes listed here cannot be switched off.
+resource "algizian_client" "partner" {
+  tenant          = algizian_tenant.myapp.slug
+  name            = "Partner app"
+  redirect_uris   = ["https://partner.example.com/callback"]
+  first_party     = false
+  required_scopes = ["invoices:read"]
+}
+
 output "web_client_id" {
   value = algizian_client.web.id
 }

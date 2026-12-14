@@ -181,16 +181,17 @@ type CustomDomain struct {
 }
 
 type OIDCClient struct {
-	ID           string            `json:"id"`
-	Tenant       string            `json:"tenant"`
-	Name         string            `json:"name"`
-	RedirectURIs []string          `json:"redirectUris"`
-	Type         string            `json:"type"`
-	GrantTypes   []string          `json:"grantTypes"`
-	Tags         map[string]string `json:"tags"`
-	FirstParty   bool              `json:"firstParty"`
-	Registration string            `json:"registration"`
-	ClientSecret string            `json:"clientSecret"`
+	ID             string            `json:"id"`
+	Tenant         string            `json:"tenant"`
+	Name           string            `json:"name"`
+	RedirectURIs   []string          `json:"redirectUris"`
+	Type           string            `json:"type"`
+	GrantTypes     []string          `json:"grantTypes"`
+	Tags           map[string]string `json:"tags"`
+	FirstParty     bool              `json:"firstParty"`
+	RequiredScopes []string          `json:"requiredScopes"`
+	Registration   string            `json:"registration"`
+	ClientSecret   string            `json:"clientSecret"`
 }
 
 type ProviderState struct {

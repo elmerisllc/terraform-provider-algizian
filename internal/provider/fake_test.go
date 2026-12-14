@@ -214,7 +214,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 	case rest == "clients" && m == "POST":
 		f.n++
 		id := fmt.Sprintf("c_%d", f.n)
-		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "registration": "api"}
+		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "registration": "api"}
 		if c["type"] == nil {
 			c["type"] = "public"
 		}
@@ -238,7 +238,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		case "GET":
 			out(200, c)
 		case "PATCH":
-			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "tags"} {
+			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "tags"} {
 				if v, ok := body[k]; ok {
 					c[k] = v
 				}
@@ -377,6 +377,13 @@ func (f *fakeAPI) orgRoutes(w http.ResponseWriter, m string, seg []string, body 
 	default:
 		f.problem(w, 404, "no such route")
 	}
+}
+
+func orEmptyList(v any) any {
+	if v == nil {
+		return []any{}
+	}
+	return v
 }
 
 func orEmpty(v any) any {
