@@ -34,10 +34,14 @@ Every resource and data source has a reference page with arguments, attributes, 
 
 ## Install
 
-With the Terraform Registry, the `required_providers` block above is all you need. To install without the Registry, download the release files from [GitHub Releases](https://github.com/elmerisllc/terraform-provider-algizian/releases). Each release carries a zip per platform, a `SHA256SUMS` file and its signature `SHA256SUMS.sig`, signed with the key `ED44 4BC2 F9FA 6B97 77FA  2DD3 2AAD E6A6 6F09 51D4` (public key: [KEYS.asc](KEYS.asc)).
+Install from the [Terraform Registry](https://registry.terraform.io/providers/elmerisllc/algizian/latest) or the [OpenTofu registry](https://search.opentofu.org/provider/elmerisllc/algizian/latest): the `required_providers` block above is all you need, and `terraform init` (or `tofu init`) downloads the provider and checks its signature. Add `version = "~> 0.4"` to pin a release line.
+
+### Install without a registry
+
+If you cannot reach a registry, download the release files from [GitHub Releases](https://github.com/elmerisllc/terraform-provider-algizian/releases). Each release carries a zip per platform, a `SHA256SUMS` file and its signature `SHA256SUMS.sig`, signed with the key `ED44 4BC2 F9FA 6B97 77FA  2DD3 2AAD E6A6 6F09 51D4` (public key: [KEYS.asc](KEYS.asc)).
 
 ```sh
-VERSION=0.1.0; OS=linux; ARCH=amd64   # OS: linux, darwin, windows, freebsd; ARCH: amd64, arm64, 386, arm
+VERSION=0.4.0; OS=linux; ARCH=amd64   # OS: linux, darwin, windows, freebsd; ARCH: amd64, arm64, 386, arm
 BASE=https://github.com/elmerisllc/terraform-provider-algizian/releases/download/v$VERSION
 ZIP=terraform-provider-algizian_${VERSION}_${OS}_${ARCH}.zip
 SUMS=terraform-provider-algizian_${VERSION}_SHA256SUMS
@@ -57,7 +61,7 @@ mkdir -p "$DIR" && mv "$ZIP" "$DIR/"
 ```
 
 
-Use `source = "elmerisllc/algizian"` and `version = "0.1.0"` in `required_providers`, and run `terraform init`; Terraform finds the zip there and reports it as unauthenticated. To install on several platforms or machines, put the zip in a shared folder and point a `filesystem_mirror` block in your CLI configuration at it, see [Terraform's provider installation settings](https://developer.hashicorp.com/terraform/cli/config/config-file#provider-installation). Run `terraform providers lock -fs-mirror=<folder> -platform=<os_arch>` once per platform to record every platform's checksum in `.terraform.lock.hcl`.
+Use `source = "elmerisllc/algizian"` and the same `version` in `required_providers`, and run `terraform init`; Terraform finds the zip there and reports it as unauthenticated. To install on several platforms or machines, put the zip in a shared folder and point a `filesystem_mirror` block in your CLI configuration at it, see [Terraform's provider installation settings](https://developer.hashicorp.com/terraform/cli/config/config-file#provider-installation). Run `terraform providers lock -fs-mirror=<folder> -platform=<os_arch>` once per platform to record every platform's checksum in `.terraform.lock.hcl`.
 
 ## Authentication
 

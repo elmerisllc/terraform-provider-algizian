@@ -4,6 +4,8 @@ All notable changes to this provider. The format follows [Keep a Changelog](http
 
 ## Unreleased
 
+- The provider is listed on the Terraform Registry and the OpenTofu registry; the README installs from there and keeps the manual install as a secondary section.
+
 ## 0.4.0 - 2026-12-14
 
 - `algizian_tenant` has a new `max_scopes_per_request` argument: how many scopes one authorization or token request may carry (default 100, at most 500). Needs the server with the per-tenant scope limit; an older server answers 400 to the field.
