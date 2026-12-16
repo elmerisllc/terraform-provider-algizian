@@ -2,6 +2,7 @@ package provider_test
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"testing"
 	"time"
@@ -542,6 +543,178 @@ resource "algizian_scope_catalog" "c" {
 }`),
 				Check: resource.TestCheckResourceAttr("algizian_scope_catalog.c", "scopes.%", "1"),
 			},
+		},
+	})
+}
+
+func TestClientPostLogoutRedirectUris(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_client" "web" {
+  tenant                    = algizian_tenant.t.slug
+  name                      = "Web"
+  redirect_uris             = ["https://app.example.com/cb"]
+  post_logout_redirect_uris = ["https://app.example.com/signed-out"]
+}
+resource "algizian_client" "plain" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Plain"
+  redirect_uris = ["https://plain.example.com/cb"]
+}`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_client.web", "post_logout_redirect_uris.0", "https://app.example.com/signed-out"),
+					resource.TestCheckResourceAttr("algizian_client.plain", "post_logout_redirect_uris.#", "0"),
+				),
+			},
+			{
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_client" "web" {
+  tenant                    = algizian_tenant.t.slug
+  name                      = "Web"
+  redirect_uris             = ["https://app.example.com/cb"]
+  post_logout_redirect_uris = ["https://app.example.com/signed-out", "https://app.example.com/bye"]
+}
+resource "algizian_client" "plain" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Plain"
+  redirect_uris = ["https://plain.example.com/cb"]
+}`),
+				Check: resource.TestCheckResourceAttr("algizian_client.web", "post_logout_redirect_uris.#", "2"),
+			},
+		},
+	})
+}
+
+func TestBrandingNewFieldsTextsAndLogo(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	dir := t.TempDir()
+	logo := dir + "/logo.png"
+	if err := os.WriteFile(logo, []byte("\x89PNG fake one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	conf := func(extra string) string {
+		return cfg(f, `resource "algizian_tenant" "t" {
+  branding = {
+    display_name  = "Acme"
+    surface_color = "#ffffff"
+    privacy_url   = "https://example.com/privacy"
+    terms_url     = "https://example.com/terms"
+    custom_css    = "button { border-radius: 4px; }"
+`+extra+`
+  }
+}`)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{
+				Config: conf(`    texts = { "login.title" = { en = "Hello", de = "Hallo" } }
+    logo_file = "` + logo + `"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_tenant.t", "branding.surface_color", "#ffffff"),
+					resource.TestCheckResourceAttr("algizian_tenant.t", "branding.privacy_url", "https://example.com/privacy"),
+					resource.TestCheckResourceAttr("algizian_tenant.t", "branding.terms_url", "https://example.com/terms"),
+					resource.TestCheckResourceAttr("algizian_tenant.t", "branding.custom_css", "button { border-radius: 4px; }"),
+					resource.TestCheckResourceAttr("algizian_tenant.t", "branding.texts.login.title.de", "Hallo"),
+					resource.TestMatchResourceAttr("algizian_tenant.t", "logo_sha256", regexp.MustCompile(`^[0-9a-f]{64}$`)),
+					func(*terraform.State) error {
+						if f.logoPuts != 1 {
+							return fmt.Errorf("logo uploads: %d, want 1", f.logoPuts)
+						}
+						return nil
+					},
+				),
+			},
+			{ // texts change, same logo: no new upload
+				Config: conf(`    texts = { "login.title" = { en = "Welcome" } }
+    logo_file = "` + logo + `"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_tenant.t", "branding.texts.login.title.en", "Welcome"),
+					resource.TestCheckNoResourceAttr("algizian_tenant.t", "branding.texts.login.title.de"),
+					func(*terraform.State) error {
+						if f.logoPuts != 1 {
+							return fmt.Errorf("logo uploads: %d, want 1", f.logoPuts)
+						}
+						return nil
+					},
+				),
+			},
+			{ // a changed file is uploaded again
+				PreConfig: func() { _ = os.WriteFile(logo, []byte("\x89PNG fake two"), 0o600) },
+				Config:    conf(`    logo_file = "` + logo + `"`),
+				Check: func(*terraform.State) error {
+					if f.logoPuts != 2 {
+						return fmt.Errorf("logo uploads: %d, want 2", f.logoPuts)
+					}
+					return nil
+				},
+			},
+			{ // removing logo_file removes the logo and texts are cleared
+				Config: conf(``),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr("algizian_tenant.t", "logo_sha256"),
+					resource.TestCheckNoResourceAttr("algizian_tenant.t", "branding.texts.login.title.en"),
+					func(*terraform.State) error {
+						if len(f.logos) != 0 {
+							return fmt.Errorf("logo still stored")
+						}
+						return nil
+					},
+				),
+			},
+		},
+	})
+}
+
+func TestTestUserAndLoginToken(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		CheckDestroy: func(*terraform.State) error {
+			if len(f.testUsers) != 0 || len(f.ttokens) != 0 {
+				return fmt.Errorf("left over: %d users, %d tokens", len(f.testUsers), len(f.ttokens))
+			}
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {
+  providers = ["google", "test"]
+}
+resource "algizian_test_user" "ci" {
+  tenant  = algizian_tenant.t.slug
+  email   = "ci@example.com"
+  name    = "CI user"
+  user_id = "test_ci"
+}
+resource "algizian_test_user" "auto" {
+  tenant = algizian_tenant.t.slug
+  email  = "auto@example.com"
+}
+resource "algizian_test_login_token" "ci" {
+  tenant = algizian_tenant.t.slug
+  name   = "ci pipeline"
+}`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_test_user.ci", "id", "test_ci"),
+					resource.TestMatchResourceAttr("algizian_test_user.auto", "id", regexp.MustCompile(`^test_`)),
+					resource.TestMatchResourceAttr("algizian_test_login_token.ci", "token", regexp.MustCompile(`^ag_secret_tk_`)),
+					resource.TestCheckResourceAttrSet("algizian_test_login_token.ci", "prefix"),
+				),
+			},
+			{ResourceName: "algizian_test_user.ci", ImportState: true, ImportStateIdFunc: func(s *terraform.State) (string, error) {
+				return s.RootModule().Resources["algizian_tenant.t"].Primary.ID + "/test_ci", nil
+			}, ImportStateVerify: true},
 		},
 	})
 }

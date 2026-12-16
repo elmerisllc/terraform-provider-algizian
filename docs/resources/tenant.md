@@ -3,12 +3,12 @@
 page_title: "algizian_tenant Resource - algizian"
 subcategory: ""
 description: |-
-  A tenant: one sign-in domain with its own users, OIDC clients, providers and branding. With an organization (org or the provider default) the name <slug>.algizian.com is assigned and returned in slug; only a platform token may choose a slug. Deleting a tenant needs a platform token or an organization admin token; set locked = true to protect it. The logo is uploaded through the logo endpoint and is not managed by this resource.
+  A tenant: one sign-in domain with its own users, OIDC clients, providers and branding. With an organization (org or the provider default) the name <slug>.algizian.com is assigned and returned in slug; only a platform token may choose a slug. Deleting a tenant needs a platform token or an organization admin token; set locked = true to protect it. The logo is set with branding.logo_file.
 ---
 
 # algizian_tenant (Resource)
 
-A tenant: one sign-in domain with its own users, OIDC clients, providers and branding. With an organization (`org` or the provider default) the name `<slug>.algizian.com` is assigned and returned in `slug`; only a platform token may choose a slug. Deleting a tenant needs a platform token or an organization admin token; set `locked = true` to protect it. The logo is uploaded through the logo endpoint and is not managed by this resource.
+A tenant: one sign-in domain with its own users, OIDC clients, providers and branding. With an organization (`org` or the provider default) the name `<slug>.algizian.com` is assigned and returned in `slug`; only a platform token may choose a slug. Deleting a tenant needs a platform token or an organization admin token; set `locked = true` to protect it. The logo is set with `branding.logo_file`.
 
 ## Example Usage
 
@@ -28,6 +28,23 @@ resource "algizian_tenant" "myapp" {
     display_name  = "MyApp"
     primary_color = "#1f6feb"
     sign_in_title = "Sign in to MyApp"
+
+    # The sign-in card colour, and links in the footer (https only).
+    surface_color = "#ffffff"
+    privacy_url   = "https://example.com/privacy"
+    terms_url     = "https://example.com/terms"
+
+    # Your own style rules (a safe list of selectors and properties; the API explains a refusal).
+    custom_css = "button { border-radius: 6px; }"
+
+    # Wording of single screens per language.
+    texts = {
+      "login.title"    = { en = "Sign in to MyApp", de = "Bei MyApp anmelden" }
+      "login.subtitle" = { en = "Use your Google, Microsoft or Apple account" }
+    }
+
+    # A PNG, JPEG or WebP file; uploaded again when its content changes.
+    logo_file = "${path.module}/logo.png"
   }
 
   tags = {
@@ -50,7 +67,7 @@ resource "algizian_tenant" "scratch" {
 
 - `branding` (Attributes) Sign-in page branding. An attribute removed from the configuration is cleared. (see [below for nested schema](#nestedatt--branding))
 - `locked` (Boolean) Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`.
-- `max_scopes_per_request` (Number) Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters.
+- `max_scopes_per_request` (Number) Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters. _Added in 0.4.0._
 - `name` (String) Display name of the tenant (1 to 80 characters). Defaults to the branding display name, else the slug.
 - `org` (String) Organization slug. Defaults to the provider `org`. A tenant cannot move between organizations.
 - `providers` (Set of String) Sign-in providers offered: `google`, `microsoft`, `apple`, `discord`, `github`, `twitch`, `linkedin`, `steam`, `email`. Default: google, microsoft and apple; the others are opt-in. See the `algizian_providers` data source.
@@ -62,6 +79,7 @@ resource "algizian_tenant" "scratch" {
 - `created_at` (String)
 - `id` (String) The slug.
 - `issuer` (String) The default issuer `https://<slug>.algizian.com`. With an active custom domain the issuer is the custom host, see `algizian_custom_domain`.
+- `logo_sha256` (String) SHA-256 of the `branding.logo_file` content that was last uploaded; changes when the file changes. _Added in 0.5.0._
 
 <a id="nestedatt--branding"></a>
 ### Nested Schema for `branding`
@@ -70,13 +88,19 @@ Optional:
 
 - `background_color` (String) Page background, `#rrggbb`.
 - `consent_note` (String) Note on the consent screen (up to 300 characters).
+- `custom_css` (String) Your own style rules for the sign-in pages (up to 4000 characters). Only a safe list of selectors and properties is accepted; the API refuses the whole text with an error that says why, and stores the cleaned-up form. _Added in 0.5.0._
 - `display_name` (String) Name shown on the sign-in page and in consent screens (1 to 80 characters).
 - `footer_text` (String) Footer line (up to 200 characters).
+- `logo_file` (String) Path of a PNG, JPEG or WebP file (at most 1 MB, shorter side at least 128 pixels) uploaded as the tenant logo; it is cropped to a square and stored at 128 x 128 pixels. The file is uploaded again when its content changes; removing the attribute removes the logo. The API returns no file path, so a logo set outside Terraform is not detected. _Added in 0.5.0._
 - `primary_color` (String) Button colour, `#rrggbb`.
+- `privacy_url` (String) Link to your privacy policy in the sign-in footer: `https`, up to 500 characters. _Added in 0.5.0._
 - `shared_app_notice` (String) Notice shown while the shared provider app is used (up to 300 characters).
 - `sign_in_subtitle` (String) Text under the heading (up to 200 characters).
 - `sign_in_title` (String) Heading of the sign-in page (up to 80 characters).
+- `surface_color` (String) Colour of the sign-in card, `#rrggbb`, the same in light and dark mode. With it set, a `text_color` that has less than 4.5:1 contrast on it is refused by the API. _Added in 0.5.0._
+- `terms_url` (String) Link to your terms in the sign-in footer: `https`, up to 500 characters. _Added in 0.5.0._
 - `text_color` (String) Text colour, `#rrggbb`.
+- `texts` (Map of Map of String) Wording of single sign-in screens per language: a map from the screen text (`login.title`, `login.subtitle`, `consent.title`, `consent.note`, `email.title`, `email.subtitle`, `code.title`, `code.subtitle`, `link.title`, `link.subtitle`) to a map from a language tag (`en`, `de`, `pt-BR`) to the text (up to 200 characters, plain text; `{client}` and `{name}` are replaced by the app name and the tenant's display name). The visitor's language decides, then English. The map replaces all texts as a whole. _Added in 0.5.0._
 
 ## Import
 

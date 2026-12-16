@@ -3,7 +3,7 @@
 > Manage Algizian (OAuth 2.1 / OpenID Connect server with social logins, https://algizian.com) from Terraform: tenants, custom domains, OIDC clients, own provider apps, email sign-in, service accounts, with tags. Registry source: elmerisllc/algizian.
 
 ## Start here
-- [README](README.md): install (also without the Registry, with signature check), authentication, what each token type can do, things to know
+- [README](README.md): install (also without the Registry, with signature check), upgrading, authentication, what each token type can do, things to know
 - [Provider configuration](docs/index.md)
 
 ## Resources
@@ -14,6 +14,7 @@
 - [algizian_email_settings](docs/resources/email_settings.md): email-code sign-in
 - [algizian_scope_catalog](docs/resources/scope_catalog.md): plain-words descriptions of a tenant's scopes for the consent screen
 - [algizian_service_account](docs/resources/service_account.md) and [algizian_service_account_token](docs/resources/service_account_token.md)
+- [algizian_test_user](docs/resources/test_user.md) and [algizian_test_login_token](docs/resources/test_login_token.md): test users and the `test:login` token for automated sign-in tests
 
 ## Data sources
 - [algizian_tenant](docs/data-sources/tenant.md), [algizian_tenants](docs/data-sources/tenants.md), [algizian_providers](docs/data-sources/providers.md)

@@ -93,6 +93,15 @@ func (c *Client) Do(ctx context.Context, method, path string, in, out any) error
 		}
 		payload = b
 	}
+	return c.send(ctx, method, path, "application/json", payload, out)
+}
+
+// doRaw sends a binary body (the logo upload) with its own content type.
+func (c *Client) doRaw(ctx context.Context, method, path, contentType string, payload []byte, out any) error {
+	return c.send(ctx, method, path, contentType, payload, out)
+}
+
+func (c *Client) send(ctx context.Context, method, path, contentType string, payload []byte, out any) error {
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, bytes.NewReader(payload))
 		if err != nil {
@@ -104,7 +113,7 @@ func (c *Client) Do(ctx context.Context, method, path string, in, out any) error
 			req.Header.Set("User-Agent", c.UserAgent)
 		}
 		if payload != nil {
-			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Content-Type", contentType)
 		}
 		res, err := c.HTTP.Do(req)
 		if err != nil {
@@ -184,17 +193,18 @@ type CustomDomain struct {
 }
 
 type OIDCClient struct {
-	ID             string            `json:"id"`
-	Tenant         string            `json:"tenant"`
-	Name           string            `json:"name"`
-	RedirectURIs   []string          `json:"redirectUris"`
-	Type           string            `json:"type"`
-	GrantTypes     []string          `json:"grantTypes"`
-	Tags           map[string]string `json:"tags"`
-	FirstParty     bool              `json:"firstParty"`
-	RequiredScopes []string          `json:"requiredScopes"`
-	Registration   string            `json:"registration"`
-	ClientSecret   string            `json:"clientSecret"`
+	ID                     string            `json:"id"`
+	Tenant                 string            `json:"tenant"`
+	Name                   string            `json:"name"`
+	RedirectURIs           []string          `json:"redirectUris"`
+	Type                   string            `json:"type"`
+	GrantTypes             []string          `json:"grantTypes"`
+	Tags                   map[string]string `json:"tags"`
+	FirstParty             bool              `json:"firstParty"`
+	RequiredScopes         []string          `json:"requiredScopes"`
+	PostLogoutRedirectURIs []string          `json:"postLogoutRedirectUris"`
+	Registration           string            `json:"registration"`
+	ClientSecret           string            `json:"clientSecret"`
 }
 
 type ProviderState struct {
@@ -298,6 +308,57 @@ func (c *Client) PatchClient(ctx context.Context, slug, id string, body map[stri
 }
 func (c *Client) DeleteClient(ctx context.Context, slug, id string) error {
 	return c.Do(ctx, http.MethodDelete, tenantPath(slug)+"/clients/"+url.PathEscape(id), nil, nil)
+}
+
+// ---- logo, test users and test-login tokens
+
+// PutLogo uploads the raw PNG, JPEG or WebP file as the tenant logo and returns the tenant.
+func (c *Client) PutLogo(ctx context.Context, slug, contentType string, data []byte) (*Tenant, error) {
+	var out Tenant
+	return &out, c.doRaw(ctx, http.MethodPut, tenantPath(slug)+"/branding/logo", contentType, data, &out)
+}
+func (c *Client) DeleteLogo(ctx context.Context, slug string) error {
+	return c.Do(ctx, http.MethodDelete, tenantPath(slug)+"/branding/logo", nil, nil)
+}
+
+// TestUser is a user that signs in only through a one-time test login link.
+type TestUser struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
+func (c *Client) CreateTestUser(ctx context.Context, slug string, body map[string]any) (*TestUser, error) {
+	var out TestUser
+	return &out, c.Do(ctx, http.MethodPost, tenantPath(slug)+"/test-users", body, &out)
+}
+func (c *Client) DeleteTestUser(ctx context.Context, slug, id string) error {
+	return c.Do(ctx, http.MethodDelete, tenantPath(slug)+"/test-users/"+url.PathEscape(id), nil, nil)
+}
+
+// TenantToken is a tenant API token (here only the `test:login` kind); Token is returned once at creation.
+type TenantToken struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Scope     string `json:"scope"`
+	Prefix    string `json:"prefix"`
+	CreatedAt string `json:"createdAt"`
+	Token     string `json:"token"`
+}
+
+func (c *Client) CreateTenantToken(ctx context.Context, slug string, body map[string]any) (*TenantToken, error) {
+	var out TenantToken
+	return &out, c.Do(ctx, http.MethodPost, tenantPath(slug)+"/tokens", body, &out)
+}
+func (c *Client) ListTenantTokens(ctx context.Context, slug string) ([]TenantToken, error) {
+	var out struct {
+		Tokens []TenantToken `json:"tokens"`
+	}
+	err := c.Do(ctx, http.MethodGet, tenantPath(slug)+"/tokens", nil, &out)
+	return out.Tokens, err
+}
+func (c *Client) DeleteTenantToken(ctx context.Context, slug, id string) error {
+	return c.Do(ctx, http.MethodDelete, tenantPath(slug)+"/tokens/"+url.PathEscape(id), nil, nil)
 }
 
 // ---- provider apps
@@ -433,4 +494,10 @@ type Me struct {
 func (c *Client) Me(ctx context.Context) (*Me, error) {
 	var out Me
 	return &out, c.Do(ctx, http.MethodGet, "/me", nil, &out)
+}
+
+// GetUser reads a user of a tenant (used to see whether a test user still exists).
+func (c *Client) GetUser(ctx context.Context, slug, id string) (*TestUser, error) {
+	var out TestUser
+	return &out, c.Do(ctx, http.MethodGet, tenantPath(slug)+"/users/"+url.PathEscape(id), nil, &out)
 }

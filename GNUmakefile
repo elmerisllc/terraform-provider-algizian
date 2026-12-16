@@ -1,3 +1,4 @@
+.PHONY: default build test docs install
 # test: unit tests plus the Terraform CLI tests against the in-memory fake API (TF_ACC=1, terraform in PATH)
 default: build
 

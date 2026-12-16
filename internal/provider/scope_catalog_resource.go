@@ -47,7 +47,7 @@ func (r *scopeCatalogResource) Schema(_ context.Context, _ resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "The scope catalog of a tenant: plain-words descriptions of its own scopes that the consent screen shows instead of the raw scope name. " +
 			"The resource owns the whole catalog: scopes that are not listed are removed, and destroying the resource empties the catalog. " +
-			"Standard scopes (`openid`, `profile`, `email`, `offline_access`) are worded by Algizian and cannot be listed.",
+			"Standard scopes (`openid`, `profile`, `email`, `offline_access`) are worded by Algizian and cannot be listed. _Added in 0.2.0._",
 		Attributes: map[string]schema.Attribute{
 			"id":     schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant": schema.StringAttribute{Required: true, Description: "Slug of the tenant.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},

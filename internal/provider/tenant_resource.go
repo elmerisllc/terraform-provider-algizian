@@ -2,7 +2,11 @@ package provider
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"net/http"
+	"os"
 	"strings"
 
 	"github.com/elmerisllc/terraform-provider-algizian/internal/client"
@@ -25,6 +29,7 @@ var (
 	_ resource.Resource                = (*tenantResource)(nil)
 	_ resource.ResourceWithConfigure   = (*tenantResource)(nil)
 	_ resource.ResourceWithImportState = (*tenantResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*tenantResource)(nil)
 )
 
 func NewTenantResource() resource.Resource { return &tenantResource{} }
@@ -44,6 +49,7 @@ type tenantModel struct {
 	Tags      types.Map    `tfsdk:"tags"`
 	Locked    types.Bool   `tfsdk:"locked"`
 	MaxScopes types.Int64  `tfsdk:"max_scopes_per_request"`
+	LogoSHA   types.String `tfsdk:"logo_sha256"`
 	Issuer    types.String `tfsdk:"issuer"`
 	CreatedAt types.String `tfsdk:"created_at"`
 }
@@ -54,18 +60,27 @@ var brandingKeys = []struct{ tf, api string }{
 	{"primary_color", "primaryColor"},
 	{"background_color", "backgroundColor"},
 	{"text_color", "textColor"},
+	{"surface_color", "surfaceColor"},
+	{"privacy_url", "privacyUrl"},
+	{"terms_url", "termsUrl"},
 	{"sign_in_title", "signInTitle"},
 	{"sign_in_subtitle", "signInSubtitle"},
 	{"consent_note", "consentNote"},
 	{"footer_text", "footerText"},
 	{"shared_app_notice", "sharedAppNotice"},
+	{"custom_css", "customCss"},
 }
+
+// textsType is the type of branding.texts: screen text key -> language tag -> text.
+var textsType = types.MapType{ElemType: types.MapType{ElemType: types.StringType}}
 
 func brandingAttrTypes() map[string]attr.Type {
 	m := map[string]attr.Type{}
 	for _, k := range brandingKeys {
 		m[k.tf] = types.StringType
 	}
+	m["texts"] = textsType
+	m["logo_file"] = types.StringType
 	return m
 }
 
@@ -85,15 +100,27 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 		"consent_note":      "Note on the consent screen (up to 300 characters).",
 		"footer_text":       "Footer line (up to 200 characters).",
 		"shared_app_notice": "Notice shown while the shared provider app is used (up to 300 characters).",
+		"surface_color":     "Colour of the sign-in card, `#rrggbb`, the same in light and dark mode. With it set, a `text_color` that has less than 4.5:1 contrast on it is refused by the API. _Added in 0.5.0._",
+		"privacy_url":       "Link to your privacy policy in the sign-in footer: `https`, up to 500 characters. _Added in 0.5.0._",
+		"terms_url":         "Link to your terms in the sign-in footer: `https`, up to 500 characters. _Added in 0.5.0._",
+		"custom_css":        "Your own style rules for the sign-in pages (up to 4000 characters). Only a safe list of selectors and properties is accepted; the API refuses the whole text with an error that says why, and stores the cleaned-up form. _Added in 0.5.0._",
 	}
 	for _, k := range brandingKeys {
 		brand[k.tf] = schema.StringAttribute{Optional: true, Description: desc[k.tf]}
+	}
+	brand["texts"] = schema.MapAttribute{
+		Optional: true, ElementType: types.MapType{ElemType: types.StringType},
+		Description: "Wording of single sign-in screens per language: a map from the screen text (`login.title`, `login.subtitle`, `consent.title`, `consent.note`, `email.title`, `email.subtitle`, `code.title`, `code.subtitle`, `link.title`, `link.subtitle`) to a map from a language tag (`en`, `de`, `pt-BR`) to the text (up to 200 characters, plain text; `{client}` and `{name}` are replaced by the app name and the tenant's display name). The visitor's language decides, then English. The map replaces all texts as a whole. _Added in 0.5.0._",
+	}
+	brand["logo_file"] = schema.StringAttribute{
+		Optional:    true,
+		Description: "Path of a PNG, JPEG or WebP file (at most 1 MB, shorter side at least 128 pixels) uploaded as the tenant logo; it is cropped to a square and stored at 128 x 128 pixels. The file is uploaded again when its content changes; removing the attribute removes the logo. The API returns no file path, so a logo set outside Terraform is not detected. _Added in 0.5.0._",
 	}
 	resp.Schema = schema.Schema{
 		Description: "A tenant: one sign-in domain with its own users, OIDC clients, providers and branding. " +
 			"With an organization (`org` or the provider default) the name `<slug>.algizian.com` is assigned and returned in `slug`; " +
 			"only a platform token may choose a slug. Deleting a tenant needs a platform token or an organization admin token; set `locked = true` to protect it. " +
-			"The logo is uploaded through the logo endpoint and is not managed by this resource.",
+			"The logo is set with `branding.logo_file`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Computed: true, Description: "The slug.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"slug": schema.StringAttribute{
@@ -121,7 +148,8 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Description: "Sign-in page branding. An attribute removed from the configuration is cleared.",
 				Attributes:  brand,
 			},
-			"max_scopes_per_request": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(defaultMaxScopes), Description: "Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters."},
+			"max_scopes_per_request": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(defaultMaxScopes), Description: "Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters. _Added in 0.4.0._"},
+			"logo_sha256":            schema.StringAttribute{Computed: true, Description: "SHA-256 of the `branding.logo_file` content that was last uploaded; changes when the file changes. _Added in 0.5.0._"},
 			"locked":                 schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false), Description: "Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`."},
 			"tags":                   schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
 			"issuer":                 schema.StringAttribute{Computed: true, Description: "The default issuer `https://<slug>.algizian.com`. With an active custom domain the issuer is the custom host, see `algizian_custom_domain`.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
@@ -156,8 +184,90 @@ func brandingBody(ctx context.Context, plan, prior types.Object, patch bool) (ma
 			}
 		}
 	}
-	_ = ctx
+	textsOf := func(o types.Object) (map[string]map[string]string, bool) {
+		if o.IsNull() || o.IsUnknown() {
+			return nil, false
+		}
+		v, ok := o.Attributes()["texts"].(types.Map)
+		if !ok || v.IsNull() || v.IsUnknown() {
+			return nil, false
+		}
+		res := map[string]map[string]string{}
+		diags.Append(v.ElementsAs(ctx, &res, false)...)
+		return res, true
+	}
+	if t, ok := textsOf(plan); ok {
+		out["texts"] = t
+	} else if patch {
+		if _, was := textsOf(prior); was {
+			out["texts"] = nil
+		}
+	}
 	return out, diags
+}
+
+// logoFileOf returns the branding.logo_file of an object ("" when not set).
+func logoFileOf(o types.Object) string {
+	if o.IsNull() || o.IsUnknown() {
+		return ""
+	}
+	v, ok := o.Attributes()["logo_file"].(types.String)
+	if !ok || v.IsNull() || v.IsUnknown() {
+		return ""
+	}
+	return v.ValueString()
+}
+
+// sameCSS reports whether two style texts differ only in spacing and the semicolon before a closing brace,
+// because the API stores a cleaned-up form of the text it was given.
+func sameCSS(a, b string) bool {
+	norm := func(x string) string {
+		x = strings.Join(strings.Fields(x), "")
+		return strings.ReplaceAll(x, ";}", "}")
+	}
+	return norm(a) == norm(b)
+}
+
+// withLocalBranding puts the attributes the API does not return (logo_file) from the prior object into the one read from the API.
+func withLocalBranding(fromAPI, prior types.Object) types.Object {
+	// the API answers the cleaned-up form of custom_css: keep the written text when it means the same
+	if !fromAPI.IsNull() && !prior.IsNull() && !prior.IsUnknown() {
+		a, ok1 := fromAPI.Attributes()["custom_css"].(types.String)
+		b, ok2 := prior.Attributes()["custom_css"].(types.String)
+		if ok1 && ok2 && !a.IsNull() && !b.IsNull() && a.ValueString() != b.ValueString() && sameCSS(a.ValueString(), b.ValueString()) {
+			vals := map[string]attr.Value{}
+			for k, v := range fromAPI.Attributes() {
+				vals[k] = v
+			}
+			vals["custom_css"] = b
+			fromAPI, _ = types.ObjectValue(brandingAttrTypes(), vals)
+		}
+	}
+	file := logoFileOf(prior)
+	if file == "" {
+		return fromAPI
+	}
+	vals := map[string]attr.Value{}
+	if fromAPI.IsNull() {
+		for k, t := range brandingAttrTypes() {
+			vals[k] = nullOf(t)
+		}
+	} else {
+		for k, v := range fromAPI.Attributes() {
+			vals[k] = v
+		}
+	}
+	vals["logo_file"] = types.StringValue(file)
+	o, _ := types.ObjectValue(brandingAttrTypes(), vals)
+	return o
+}
+
+func nullOf(t attr.Type) attr.Value {
+	switch t.(type) {
+	case types.MapType:
+		return types.MapNull(t.(types.MapType).ElemType)
+	}
+	return types.StringNull()
 }
 
 func brandingFromAPI(m map[string]any) types.Object {
@@ -169,6 +279,26 @@ func brandingFromAPI(m map[string]any) types.Object {
 			any_ = true
 		} else {
 			vals[k.tf] = types.StringNull()
+		}
+	}
+	vals["logo_file"] = types.StringNull()
+	vals["texts"] = types.MapNull(types.MapType{ElemType: types.StringType})
+	if tm, ok := m["texts"].(map[string]any); ok && len(tm) > 0 {
+		outer := map[string]attr.Value{}
+		for key, langs := range tm {
+			lm, _ := langs.(map[string]any)
+			inner := map[string]attr.Value{}
+			for lang, txt := range lm {
+				if str, ok := txt.(string); ok {
+					inner[lang] = types.StringValue(str)
+				}
+			}
+			mv, _ := types.MapValue(types.StringType, inner)
+			outer[key] = mv
+		}
+		if mv, d := types.MapValue(types.MapType{ElemType: types.StringType}, outer); !d.HasError() {
+			vals["texts"] = mv
+			any_ = true
 		}
 	}
 	if !any_ {
@@ -245,7 +375,52 @@ func (r *tenantResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 	fillFromAPI(&plan, t, true)
+	if file := logoFileOf(plan.Branding); file != "" {
+		if err := r.uploadLogo(ctx, t.Slug, file); err != nil {
+			// the tenant exists: keep it, and let the next plan show the logo as a change to upload again
+			plan.LogoSHA = types.StringValue("")
+			resp.Diagnostics.AddWarning("The tenant was created but the logo could not be uploaded", err.Error()+"\n\nRun `terraform apply` again to retry the upload.")
+		}
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+}
+
+// uploadLogo reads the file and sends it to the logo endpoint.
+func (r *tenantResource) uploadLogo(ctx context.Context, slug, file string) error {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	_, err = r.d.Client.PutLogo(ctx, slug, http.DetectContentType(data), data)
+	return err
+}
+
+// ModifyPlan records the hash of the logo file so a changed file is uploaded again.
+func (r *tenantResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var branding types.Object
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("branding"), &branding)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	file := logoFileOf(branding)
+	if file == "" {
+		if branding.IsUnknown() {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("logo_sha256"), types.StringUnknown())...)
+			return
+		}
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("logo_sha256"), types.StringNull())...)
+		return
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("branding").AtName("logo_file"), "Cannot read the logo file", err.Error())
+		return
+	}
+	sum := sha256.Sum256(data)
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("logo_sha256"), types.StringValue(hex.EncodeToString(sum[:])))...)
 }
 
 func (r *tenantResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -263,7 +438,9 @@ func (r *tenantResource) Read(ctx context.Context, req resource.ReadRequest, res
 		apiErrorDiag(&resp.Diagnostics, "Could not read the tenant", err)
 		return
 	}
+	prior := st.Branding
 	fillFromAPI(&st, t, false)
+	st.Branding = withLocalBranding(st.Branding, prior)
 	resp.Diagnostics.Append(resp.State.Set(ctx, st)...)
 }
 
@@ -333,6 +510,24 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 		}
 		if plan.MaxScopes.IsUnknown() {
 			plan.MaxScopes = st.MaxScopes
+		}
+	}
+	// the logo: upload when the file content changed, remove when the attribute was removed
+	if !plan.LogoSHA.IsUnknown() && !plan.LogoSHA.Equal(st.LogoSHA) {
+		if file := logoFileOf(plan.Branding); file != "" {
+			if err := r.uploadLogo(ctx, st.ID.ValueString(), file); err != nil {
+				plan.LogoSHA = st.LogoSHA
+				resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+				apiErrorDiag(&resp.Diagnostics, "Could not upload the logo", err)
+				return
+			}
+		} else if !st.LogoSHA.IsNull() {
+			if err := r.d.Client.DeleteLogo(ctx, st.ID.ValueString()); err != nil && !client.IsNotFound(err) {
+				plan.LogoSHA = st.LogoSHA
+				resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+				apiErrorDiag(&resp.Diagnostics, "Could not remove the logo", err)
+				return
+			}
 		}
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)

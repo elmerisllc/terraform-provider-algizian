@@ -36,7 +36,7 @@ resource "algizian_provider_credentials" "apple" {
 ### Required
 
 - `client_id` (String) Google: `123-abc.apps.googleusercontent.com`; Microsoft: the application (client) id; Apple: the Services ID; Discord, GitHub, Twitch, LinkedIn: the client id of the app.
-- `provider_name` (String) `google`, `microsoft`, `apple`, `discord`, `github`, `twitch` or `linkedin`.
+- `provider_name` (String) `google`, `microsoft`, `apple`, `discord`, `github`, `twitch` or `linkedin` (the last four _added in 0.2.0_).
 - `tenant` (String)
 
 ### Optional

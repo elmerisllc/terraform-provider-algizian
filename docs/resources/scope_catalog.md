@@ -3,12 +3,12 @@
 page_title: "algizian_scope_catalog Resource - algizian"
 subcategory: ""
 description: |-
-  The scope catalog of a tenant: plain-words descriptions of its own scopes that the consent screen shows instead of the raw scope name. The resource owns the whole catalog: scopes that are not listed are removed, and destroying the resource empties the catalog. Standard scopes (openid, profile, email, offline_access) are worded by Algizian and cannot be listed.
+  The scope catalog of a tenant: plain-words descriptions of its own scopes that the consent screen shows instead of the raw scope name. The resource owns the whole catalog: scopes that are not listed are removed, and destroying the resource empties the catalog. Standard scopes (openid, profile, email, offline_access) are worded by Algizian and cannot be listed. Added in 0.2.0.
 ---
 
 # algizian_scope_catalog (Resource)
 
-The scope catalog of a tenant: plain-words descriptions of its own scopes that the consent screen shows instead of the raw scope name. The resource owns the whole catalog: scopes that are not listed are removed, and destroying the resource empties the catalog. Standard scopes (`openid`, `profile`, `email`, `offline_access`) are worded by Algizian and cannot be listed.
+The scope catalog of a tenant: plain-words descriptions of its own scopes that the consent screen shows instead of the raw scope name. The resource owns the whole catalog: scopes that are not listed are removed, and destroying the resource empties the catalog. Standard scopes (`openid`, `profile`, `email`, `offline_access`) are worded by Algizian and cannot be listed. _Added in 0.2.0._
 
 ## Example Usage
 

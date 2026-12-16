@@ -13,6 +13,23 @@ resource "algizian_tenant" "myapp" {
     display_name  = "MyApp"
     primary_color = "#1f6feb"
     sign_in_title = "Sign in to MyApp"
+
+    # The sign-in card colour, and links in the footer (https only).
+    surface_color = "#ffffff"
+    privacy_url   = "https://example.com/privacy"
+    terms_url     = "https://example.com/terms"
+
+    # Your own style rules (a safe list of selectors and properties; the API explains a refusal).
+    custom_css = "button { border-radius: 6px; }"
+
+    # Wording of single screens per language.
+    texts = {
+      "login.title"    = { en = "Sign in to MyApp", de = "Bei MyApp anmelden" }
+      "login.subtitle" = { en = "Use your Google, Microsoft or Apple account" }
+    }
+
+    # A PNG, JPEG or WebP file; uploaded again when its content changes.
+    logo_file = "${path.module}/logo.png"
   }
 
   tags = {

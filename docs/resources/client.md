@@ -19,6 +19,9 @@ resource "algizian_client" "web" {
   type          = "confidential"
   redirect_uris = ["https://app.example.com/auth/callback"]
   tags          = { app = "web" }
+
+  # Where the end-session endpoint may send the person back to after sign-out.
+  post_logout_redirect_uris = ["https://app.example.com/signed-out"]
 }
 
 resource "algizian_client" "mobile" {
@@ -60,7 +63,8 @@ output "web_client_secret" {
 
 - `first_party` (Boolean) A first-party client skips the consent screen.
 - `grant_types` (Set of String) `authorization_code` and/or `refresh_token`.
-- `required_scopes` (Set of String) Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false.
+- `post_logout_redirect_uris` (List of String) Exact addresses the end-session endpoint (`/logout`) may send the person back to (0 to 20; same rules as `redirect_uris`). A client without any keeps the older rule that only an address on the same site is accepted, so set them for a sign-out that returns to your app. _Added in 0.5.0._
+- `required_scopes` (Set of String) Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false. _Added in 0.3.0._
 - `tags` (Map of String) Free labels (at most 20; keys start with a letter and use `a-z 0-9 . _ : -`, values up to 256 characters). Algizian never reads them. The map replaces the object's tags as a whole; set `{}` to clear them.
 - `type` (String) `public` (browser and mobile apps, no secret) or `confidential` (server-side, has a secret). Cannot be changed.
 

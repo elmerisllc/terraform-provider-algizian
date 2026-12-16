@@ -18,8 +18,10 @@ jobs:
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
+      - name: Release notes from CHANGELOG.md
+        run: bash .github/release-notes.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-notes.md"
       - uses: goreleaser/goreleaser-action@v7
-        with: { args: release --clean }
+        with: { args: "release --clean --release-notes ${{ runner.temp }}/release-notes.md" }
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}

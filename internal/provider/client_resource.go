@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
@@ -38,6 +39,7 @@ type clientModel struct {
 	FirstParty     types.Bool   `tfsdk:"first_party"`
 	GrantTypes     types.Set    `tfsdk:"grant_types"`
 	RequiredScopes types.Set    `tfsdk:"required_scopes"`
+	PostLogoutURIs types.List   `tfsdk:"post_logout_redirect_uris"`
 	Tags           types.Map    `tfsdk:"tags"`
 	ClientSecret   types.String `tfsdk:"client_secret"`
 	Registration   types.String `tfsdk:"registration"`
@@ -74,7 +76,12 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"required_scopes": schema.SetAttribute{
 				Optional: true, Computed: true, ElementType: types.StringType,
 				Default:     setdefault.StaticValue(setOf([]string{})),
-				Description: "Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false.",
+				Description: "Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false. _Added in 0.3.0._",
+			},
+			"post_logout_redirect_uris": schema.ListAttribute{
+				Optional: true, Computed: true, ElementType: types.StringType,
+				Default:     listdefault.StaticValue(listOf([]string{})),
+				Description: "Exact addresses the end-session endpoint (`/logout`) may send the person back to (0 to 20; same rules as `redirect_uris`). A client without any keeps the older rule that only an address on the same site is accepted, so set them for a sign-out that returns to your app. _Added in 0.5.0._",
 			},
 			"tags": schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
 			"client_secret": schema.StringAttribute{
@@ -100,6 +107,7 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 	m.FirstParty = types.BoolValue(c.FirstParty)
 	m.GrantTypes = setOf(c.GrantTypes)
 	m.RequiredScopes = setOf(c.RequiredScopes)
+	m.PostLogoutURIs = listOf(c.PostLogoutRedirectURIs)
 	m.Tags = tagsToMap(c.Tags)
 	m.Registration = types.StringValue(c.Registration)
 }
@@ -116,12 +124,18 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	resp.Diagnostics.Append(d...)
 	required, d := stringSet(ctx, plan.RequiredScopes)
 	resp.Diagnostics.Append(d...)
+	logout, d := stringList(ctx, plan.PostLogoutURIs)
+	resp.Diagnostics.Append(d...)
+	if logout == nil {
+		logout = []string{}
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "type": plan.Type.ValueString(),
 		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
+		"postLogoutRedirectUris": logout,
 	}
 	tg, d := tagsFromMap(ctx, plan.Tags)
 	resp.Diagnostics.Append(d...)
@@ -170,11 +184,17 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	resp.Diagnostics.Append(d...)
 	required, d := stringSet(ctx, plan.RequiredScopes)
 	resp.Diagnostics.Append(d...)
+	logout, d := stringList(ctx, plan.PostLogoutURIs)
+	resp.Diagnostics.Append(d...)
+	if logout == nil {
+		logout = []string{}
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
+		"postLogoutRedirectUris": logout,
 	}
 	if !plan.Tags.IsUnknown() {
 		tg, d := tagsFromMap(ctx, plan.Tags)

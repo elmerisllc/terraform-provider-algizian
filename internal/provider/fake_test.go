@@ -14,22 +14,26 @@ import (
 // fakeAPI is a small in-memory stand-in for the Algizian management API: just enough behaviour
 // (assigned tenant names, null-clears-branding, domain pending then active, secrets shown once) to run the provider through real Terraform.
 type fakeAPI struct {
-	mu       sync.Mutex
-	srv      *httptest.Server
-	n        int
-	tenants  map[string]map[string]any
-	clients  map[string]map[string]any // by tenant/id
-	own      map[string]map[string]any // tenant/provider -> credentials
-	email    map[string]map[string]any
-	scopes   map[string]map[string]any // tenant -> the catalog as the API answers it
-	accounts map[string]map[string]any // org/id
-	tokens   map[string]map[string]any // org/id
-	refresh  map[string]int
+	mu        sync.Mutex
+	srv       *httptest.Server
+	n         int
+	tenants   map[string]map[string]any
+	clients   map[string]map[string]any // by tenant/id
+	own       map[string]map[string]any // tenant/provider -> credentials
+	email     map[string]map[string]any
+	scopes    map[string]map[string]any // tenant -> the catalog as the API answers it
+	accounts  map[string]map[string]any // org/id
+	tokens    map[string]map[string]any // org/id
+	refresh   map[string]int
+	logos     map[string][]byte         // tenant -> uploaded logo file
+	logoPuts  int                       // number of logo uploads
+	testUsers map[string]map[string]any // tenant/id
+	ttokens   map[string]map[string]any // tenant/id
 }
 
 func newFake() *fakeAPI {
 	f := &fakeAPI{tenants: map[string]map[string]any{}, clients: map[string]map[string]any{}, own: map[string]map[string]any{}, email: map[string]map[string]any{}, scopes: map[string]map[string]any{},
-		accounts: map[string]map[string]any{}, tokens: map[string]map[string]any{}, refresh: map[string]int{}}
+		accounts: map[string]map[string]any{}, tokens: map[string]map[string]any{}, refresh: map[string]int{}, logos: map[string][]byte{}, testUsers: map[string]map[string]any{}, ttokens: map[string]map[string]any{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	return f
 }
@@ -196,6 +200,64 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		}
 		delete(f.tenants, slug)
 		w.WriteHeader(204)
+	case rest == "branding/logo" && m == "PUT":
+		f.logos[slug] = []byte(fmt.Sprintf("%d", f.logoPuts))
+		f.logoPuts++
+		t["branding"].(map[string]any)["logo"] = map[string]any{"key": "logos/" + slug, "width": 128, "height": 128}
+		out(200, f.tenantOut(t))
+	case rest == "branding/logo" && m == "DELETE":
+		delete(f.logos, slug)
+		delete(t["branding"].(map[string]any), "logo")
+		w.WriteHeader(204)
+	case rest == "test-users" && m == "POST":
+		id, _ := body["id"].(string)
+		if id == "" {
+			f.n++
+			id = fmt.Sprintf("test_%d", f.n)
+		}
+		u := map[string]any{"id": id, "email": body["email"], "name": body["name"], "test": true}
+		f.testUsers[slug+"/"+id] = u
+		out(201, u)
+	case strings.HasPrefix(rest, "test-users/") && m == "DELETE":
+		key := slug + "/" + strings.TrimPrefix(rest, "test-users/")
+		if _, ok := f.testUsers[key]; !ok {
+			f.problem(w, 404, "No such test user.")
+			return
+		}
+		delete(f.testUsers, key)
+		w.WriteHeader(204)
+	case strings.HasPrefix(rest, "users/") && m == "GET":
+		u, ok := f.testUsers[slug+"/"+strings.TrimPrefix(rest, "users/")]
+		if !ok {
+			f.problem(w, 404, "No such user.")
+			return
+		}
+		out(200, u)
+	case rest == "tokens" && m == "POST":
+		if body["scope"] != "test:login" {
+			f.problem(w, 403, "Only test:login tokens.")
+			return
+		}
+		f.n++
+		id := fmt.Sprintf("tk_%d", f.n)
+		tk := map[string]any{"id": id, "name": body["name"], "scope": body["scope"], "prefix": fmt.Sprintf("ag_tl%d", f.n), "createdAt": time.Now().UTC().Format(time.RFC3339)}
+		f.ttokens[slug+"/"+id] = tk
+		res := map[string]any{"token": "ag_secret_" + id}
+		for k, v := range tk {
+			res[k] = v
+		}
+		out(201, res)
+	case rest == "tokens" && m == "GET":
+		list := []any{}
+		for k, v := range f.ttokens {
+			if strings.HasPrefix(k, slug+"/") {
+				list = append(list, v)
+			}
+		}
+		out(200, map[string]any{"tokens": list})
+	case strings.HasPrefix(rest, "tokens/") && m == "DELETE":
+		delete(f.ttokens, slug+"/"+strings.TrimPrefix(rest, "tokens/"))
+		w.WriteHeader(204)
 	case rest == "domain" && m == "PUT":
 		t["customDomain"] = map[string]any{"hostname": body["hostname"], "status": "pending"}
 		f.refresh[slug] = 0
@@ -217,7 +279,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 	case rest == "clients" && m == "POST":
 		f.n++
 		id := fmt.Sprintf("c_%d", f.n)
-		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "registration": "api"}
+		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "postLogoutRedirectUris": orEmptyList(body["postLogoutRedirectUris"]), "registration": "api"}
 		if c["type"] == nil {
 			c["type"] = "public"
 		}
@@ -241,7 +303,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		case "GET":
 			out(200, c)
 		case "PATCH":
-			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "tags"} {
+			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "postLogoutRedirectUris", "tags"} {
 				if v, ok := body[k]; ok {
 					c[k] = v
 				}

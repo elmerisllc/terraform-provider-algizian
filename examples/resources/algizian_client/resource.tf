@@ -4,6 +4,9 @@ resource "algizian_client" "web" {
   type          = "confidential"
   redirect_uris = ["https://app.example.com/auth/callback"]
   tags          = { app = "web" }
+
+  # Where the end-session endpoint may send the person back to after sign-out.
+  post_logout_redirect_uris = ["https://app.example.com/signed-out"]
 }
 
 resource "algizian_client" "mobile" {

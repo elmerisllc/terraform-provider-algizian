@@ -25,7 +25,7 @@ The tests never call the real service: `internal/provider/fake_test.go` is an in
 - One change per pull request, with a test for new behaviour (a Terraform CLI test in `internal/provider/provider_test.go` for resource behaviour).
 - Run `gofmt`, `go vet ./...` and `make test`; run `make docs` when you change a schema or description. CI fails when `docs/` is out of date.
 - Add examples under `examples/` for a new resource or attribute (they are included in the generated docs).
-- Add a line to the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md).
+- Add a line to the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md) (create it above the newest version when it is missing).
 - Secrets (tokens, client secrets) never go in code, tests, examples or issues.
 
 ## Conventions
@@ -36,4 +36,4 @@ The tests never call the real service: `internal/provider/fake_test.go` is an in
 
 ## Releases
 
-Maintainers tag `vX.Y.Z`; the release workflow builds and signs the artifacts for the Terraform Registry.
+Maintainers write the `## X.Y.Z - date` entry of [CHANGELOG.md](CHANGELOG.md) (what changed, new resources and arguments, breaking changes, upgrade notes), then tag `vX.Y.Z`. The release workflow takes the release notes from that entry, fails when it is missing, and builds and signs the artifacts for the Terraform Registry. There is no release without a changelog entry.

@@ -53,7 +53,7 @@ func (r *providerCredentialsResource) Schema(_ context.Context, _ resource.Schem
 			"id":     schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant": schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"provider_name": schema.StringAttribute{
-				Required: true, Description: "`google`, `microsoft`, `apple`, `discord`, `github`, `twitch` or `linkedin`.",
+				Required: true, Description: "`google`, `microsoft`, `apple`, `discord`, `github`, `twitch` or `linkedin` (the last four _added in 0.2.0_).",
 				Validators:    []validator.String{stringvalidator.OneOf("google", "microsoft", "apple", "discord", "github", "twitch", "linkedin")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
