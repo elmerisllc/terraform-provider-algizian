@@ -364,6 +364,36 @@ func (c *Client) DeleteTenantToken(ctx context.Context, slug, id string) error {
 	return c.Do(ctx, http.MethodDelete, tenantPath(slug)+"/tokens/"+url.PathEscape(id), nil, nil)
 }
 
+// ClientSecret is one secret of a confidential client as the API lists it (never the value or the hash). Value is returned once, when the secret is created.
+type ClientSecret struct {
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Last4     string `json:"last4"`
+	Status    string `json:"status"`
+	CreatedAt string `json:"createdAt"`
+	ExpiresAt string `json:"expiresAt"`
+	Value     string `json:"clientSecret"`
+}
+
+func clientSecretsPath(slug, clientID string) string {
+	return tenantPath(slug) + "/clients/" + url.PathEscape(clientID) + "/secrets"
+}
+
+func (c *Client) CreateClientSecret(ctx context.Context, slug, clientID string, body map[string]any) (*ClientSecret, error) {
+	var out ClientSecret
+	return &out, c.Do(ctx, http.MethodPost, clientSecretsPath(slug, clientID), body, &out)
+}
+func (c *Client) ListClientSecrets(ctx context.Context, slug, clientID string) ([]ClientSecret, error) {
+	var out struct {
+		Secrets []ClientSecret `json:"secrets"`
+	}
+	err := c.Do(ctx, http.MethodGet, clientSecretsPath(slug, clientID), nil, &out)
+	return out.Secrets, err
+}
+func (c *Client) DeleteClientSecret(ctx context.Context, slug, clientID, secretID string) error {
+	return c.Do(ctx, http.MethodDelete, clientSecretsPath(slug, clientID)+"/"+url.PathEscape(secretID), nil, nil)
+}
+
 // ---- provider apps
 
 func (c *Client) ListProviders(ctx context.Context, slug string) ([]ProviderState, error) {

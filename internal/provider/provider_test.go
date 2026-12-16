@@ -787,3 +787,128 @@ resource "algizian_client" "plain" {
 		},
 	})
 }
+
+func TestClientSecretRotationAndNoDrift(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	const base = `
+resource "algizian_tenant" "t" {}
+resource "algizian_client" "web" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Web"
+  type          = "confidential"
+  redirect_uris = ["https://app.example.com/cb"]
+}`
+	secrets := func() []map[string]any {
+		for k, v := range f.secrets {
+			_ = k
+			return v
+		}
+		return nil
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{ // the client alone: one secret, made with the client
+				Config: cfg(f, base),
+				Check: func(*terraform.State) error {
+					if n := len(secrets()); n != 1 {
+						return fmt.Errorf("secrets: %d", n)
+					}
+					return nil
+				},
+			},
+			{ // a second secret through the resource (rotation)
+				Config: cfg(f, base+`
+resource "algizian_client_secret" "next" {
+  tenant     = algizian_tenant.t.slug
+  client_id  = algizian_client.web.id
+  label      = "billing v2"
+  expires_at = "2031-01-01T00:00:00Z"
+}`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestMatchResourceAttr("algizian_client_secret.next", "value", regexp.MustCompile(`^cs_value_sec_`)),
+					resource.TestCheckResourceAttr("algizian_client_secret.next", "label", "billing v2"),
+					resource.TestCheckResourceAttr("algizian_client_secret.next", "status", "active"),
+					resource.TestCheckResourceAttr("algizian_client_secret.next", "last4", "wxyz"),
+					func(*terraform.State) error {
+						if n := len(secrets()); n != 2 {
+							return fmt.Errorf("secrets: %d", n)
+						}
+						return nil
+					},
+				),
+			},
+			{ // an apply of the client with a secret made elsewhere: no difference, nothing deleted
+				PreConfig: func() {
+					for k := range f.secrets {
+						f.secrets[k][0]["status"] = "disabled" // switched off through the API: reported, not a difference
+					}
+				},
+				Config: cfg(f, base+`
+resource "algizian_client_secret" "next" {
+  tenant     = algizian_tenant.t.slug
+  client_id  = algizian_client.web.id
+  label      = "billing v2"
+  expires_at = "2031-01-01T00:00:00.000Z"
+}`),
+				ExpectNonEmptyPlan: false,
+			},
+			{ResourceName: "algizian_client_secret.next", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"value", "expires_at"},
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					r := s.RootModule().Resources["algizian_client_secret.next"].Primary
+					return r.Attributes["tenant"] + "/" + r.Attributes["client_id"] + "/" + r.ID, nil
+				}},
+		},
+	})
+}
+
+func TestClientSecretNeverTouchedByClientResource(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	cfgText := cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_client" "web" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Web"
+  type          = "confidential"
+  redirect_uris = ["https://app.example.com/cb"]
+}`)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfgText},
+			{ // a secret added through the API or the MCP, and the client name changed: apply keeps every secret, plan afterwards is empty
+				PreConfig: func() {
+					for k := range f.secrets {
+						f.secrets[k] = append(f.secrets[k], map[string]any{"id": "sec_elsewhere", "status": "active", "last4": "abcd", "createdAt": "2026-12-16T00:00:00.000Z"})
+					}
+				},
+				Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_client" "web" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Web renamed"
+  type          = "confidential"
+  redirect_uris = ["https://app.example.com/cb"]
+}`),
+				Check: func(*terraform.State) error {
+					for _, v := range f.secrets {
+						if len(v) != 2 || v[1]["id"] != "sec_elsewhere" {
+							return fmt.Errorf("secrets were changed: %v", v)
+						}
+					}
+					return nil
+				},
+			},
+			{Config: cfg(f, `
+resource "algizian_tenant" "t" {}
+resource "algizian_client" "web" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Web renamed"
+  type          = "confidential"
+  redirect_uris = ["https://app.example.com/cb"]
+}`), PlanOnly: true},
+		},
+	})
+}

@@ -112,6 +112,7 @@ func (p *algizianProvider) Resources(context.Context) []func() resource.Resource
 		NewTenantResource,
 		NewCustomDomainResource,
 		NewClientResource,
+		NewClientSecretResource,
 		NewProviderCredentialsResource,
 		NewEmailSettingsResource,
 		NewScopeCatalogResource,

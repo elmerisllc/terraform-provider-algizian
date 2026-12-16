@@ -25,15 +25,16 @@ type fakeAPI struct {
 	accounts  map[string]map[string]any // org/id
 	tokens    map[string]map[string]any // org/id
 	refresh   map[string]int
-	logos     map[string][]byte         // tenant -> uploaded logo file
-	logoPuts  int                       // number of logo uploads
-	testUsers map[string]map[string]any // tenant/id
-	ttokens   map[string]map[string]any // tenant/id
+	logos     map[string][]byte           // tenant -> uploaded logo file
+	logoPuts  int                         // number of logo uploads
+	testUsers map[string]map[string]any   // tenant/id
+	ttokens   map[string]map[string]any   // tenant/id
+	secrets   map[string][]map[string]any // tenant/client id -> its secrets (max 2, like the API)
 }
 
 func newFake() *fakeAPI {
 	f := &fakeAPI{tenants: map[string]map[string]any{}, clients: map[string]map[string]any{}, own: map[string]map[string]any{}, email: map[string]map[string]any{}, scopes: map[string]map[string]any{},
-		accounts: map[string]map[string]any{}, tokens: map[string]map[string]any{}, refresh: map[string]int{}, logos: map[string][]byte{}, testUsers: map[string]map[string]any{}, ttokens: map[string]map[string]any{}}
+		accounts: map[string]map[string]any{}, tokens: map[string]map[string]any{}, refresh: map[string]int{}, logos: map[string][]byte{}, testUsers: map[string]map[string]any{}, ttokens: map[string]map[string]any{}, secrets: map[string][]map[string]any{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	return f
 }
@@ -294,8 +295,11 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		}
 		if c["type"] == "confidential" {
 			res["clientSecret"] = "cs_" + id
+			f.secrets[slug+"/"+id] = []map[string]any{{"id": "legacy", "label": nil, "last4": nil, "status": "active", "createdAt": "2026-12-01T00:00:00.000Z", "expiresAt": nil}}
 		}
 		out(201, res)
+	case strings.HasPrefix(rest, "clients/") && strings.Contains(rest, "/secrets"):
+		f.clientSecrets(w, m, slug, strings.TrimPrefix(rest, "clients/"), body, out)
 	case strings.HasPrefix(rest, "clients/"):
 		key := slug + "/" + strings.TrimPrefix(rest, "clients/")
 		c, ok := f.clients[key]
@@ -509,4 +513,48 @@ func algOr(v any, fallback any) any {
 		return "RS256"
 	}
 	return fallback
+}
+
+// clientSecrets answers /clients/{id}/secrets and /clients/{id}/secrets/{sid}: at most 2 secrets, the last working one cannot be deleted (409), the value is returned once.
+func (f *fakeAPI) clientSecrets(w http.ResponseWriter, m, slug, rest string, body map[string]any, out func(int, any)) {
+	parts := strings.Split(rest, "/") // <client id> secrets [<secret id>]
+	key := slug + "/" + parts[0]
+	if _, ok := f.clients[key]; !ok {
+		f.problem(w, 404, "No such client.")
+		return
+	}
+	list := f.secrets[key]
+	switch {
+	case len(parts) == 2 && m == "GET":
+		out(200, map[string]any{"secrets": list, "max": 2})
+	case len(parts) == 2 && m == "POST":
+		if len(list) >= 2 {
+			f.problem(w, 409, "A client holds at most 2 secrets.")
+			return
+		}
+		f.n++
+		sid := fmt.Sprintf("sec_%d", f.n)
+		entry := map[string]any{"id": sid, "label": body["label"], "last4": "wxyz", "status": "active", "createdAt": "2026-12-16T00:00:00.000Z", "expiresAt": body["expiresAt"]}
+		f.secrets[key] = append(list, entry)
+		res := map[string]any{"clientSecret": "cs_value_" + sid}
+		for k, v := range entry {
+			res[k] = v
+		}
+		out(201, res)
+	case len(parts) == 3 && m == "DELETE":
+		for i, e := range list {
+			if e["id"] == parts[2] {
+				if len(list) == 1 {
+					f.problem(w, 409, "This is the only secret that works.")
+					return
+				}
+				f.secrets[key] = append(append([]map[string]any{}, list[:i]...), list[i+1:]...)
+				out(200, map[string]any{"deleted": true})
+				return
+			}
+		}
+		f.problem(w, 404, "No such secret.")
+	default:
+		f.problem(w, 404, "No such route.")
+	}
 }
