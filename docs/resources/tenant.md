@@ -24,6 +24,10 @@ resource "algizian_tenant" "myapp" {
   # Scopes one authorization or token request may carry (default 100, at most 500).
   max_scopes_per_request = 100
 
+  # Signing algorithm for the tokens of new clients: "RS256" or "ES256". Left out, the value the
+  # tenant has is kept.
+  id_token_signed_response_alg = "ES256"
+
   branding = {
     display_name  = "MyApp"
     primary_color = "#1f6feb"
@@ -66,6 +70,7 @@ resource "algizian_tenant" "scratch" {
 ### Optional
 
 - `branding` (Attributes) Sign-in page branding. An attribute removed from the configuration is cleared. (see [below for nested schema](#nestedatt--branding))
+- `id_token_signed_response_alg` (String) Signing algorithm of the ID tokens and access tokens for new clients of this tenant: exactly `RS256` or `ES256` (case-sensitive). Left out, the value the tenant has is read and kept (no change is planned). A client created without its own value takes this one and keeps it; existing clients are not changed. _Added in 0.6.0._
 - `locked` (Boolean) Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`.
 - `max_scopes_per_request` (Number) Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters. _Added in 0.4.0._
 - `name` (String) Display name of the tenant (1 to 80 characters). Defaults to the branding display name, else the slug.

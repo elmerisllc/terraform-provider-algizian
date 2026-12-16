@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/elmerisllc/terraform-provider-algizian/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -40,18 +41,19 @@ const defaultMaxScopes int64 = 100
 type tenantResource struct{ d *Data }
 
 type tenantModel struct {
-	ID        types.String `tfsdk:"id"`
-	Slug      types.String `tfsdk:"slug"`
-	Name      types.String `tfsdk:"name"`
-	Org       types.String `tfsdk:"org"`
-	Providers types.Set    `tfsdk:"providers"`
-	Branding  types.Object `tfsdk:"branding"`
-	Tags      types.Map    `tfsdk:"tags"`
-	Locked    types.Bool   `tfsdk:"locked"`
-	MaxScopes types.Int64  `tfsdk:"max_scopes_per_request"`
-	LogoSHA   types.String `tfsdk:"logo_sha256"`
-	Issuer    types.String `tfsdk:"issuer"`
-	CreatedAt types.String `tfsdk:"created_at"`
+	ID         types.String `tfsdk:"id"`
+	Slug       types.String `tfsdk:"slug"`
+	Name       types.String `tfsdk:"name"`
+	Org        types.String `tfsdk:"org"`
+	Providers  types.Set    `tfsdk:"providers"`
+	Branding   types.Object `tfsdk:"branding"`
+	Tags       types.Map    `tfsdk:"tags"`
+	Locked     types.Bool   `tfsdk:"locked"`
+	MaxScopes  types.Int64  `tfsdk:"max_scopes_per_request"`
+	SigningAlg types.String `tfsdk:"id_token_signed_response_alg"`
+	LogoSHA    types.String `tfsdk:"logo_sha256"`
+	Issuer     types.String `tfsdk:"issuer"`
+	CreatedAt  types.String `tfsdk:"created_at"`
 }
 
 // brandingKeys maps the Terraform attribute to the API field.
@@ -149,11 +151,17 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Attributes:  brand,
 			},
 			"max_scopes_per_request": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(defaultMaxScopes), Description: "Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters. _Added in 0.4.0._"},
-			"logo_sha256":            schema.StringAttribute{Computed: true, Description: "SHA-256 of the `branding.logo_file` content that was last uploaded; changes when the file changes. _Added in 0.5.0._"},
-			"locked":                 schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false), Description: "Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`."},
-			"tags":                   schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
-			"issuer":                 schema.StringAttribute{Computed: true, Description: "The default issuer `https://<slug>.algizian.com`. With an active custom domain the issuer is the custom host, see `algizian_custom_domain`.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"created_at":             schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"id_token_signed_response_alg": schema.StringAttribute{
+				Optional: true, Computed: true,
+				Description:   "Signing algorithm of the ID tokens and access tokens for new clients of this tenant: exactly `RS256` or `ES256` (case-sensitive). Left out, the value the tenant has is read and kept (no change is planned). A client created without its own value takes this one and keeps it; existing clients are not changed. _Added in 0.6.0._",
+				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"logo_sha256": schema.StringAttribute{Computed: true, Description: "SHA-256 of the `branding.logo_file` content that was last uploaded; changes when the file changes. _Added in 0.5.0._"},
+			"locked":      schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false), Description: "Deletion lock. While `true` the API refuses to delete the tenant (and so does `terraform destroy`); set it to `false` and apply before destroying. Leave it off for temporary test tenants. Default `false`."},
+			"tags":        schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
+			"issuer":      schema.StringAttribute{Computed: true, Description: "The default issuer `https://<slug>.algizian.com`. With an active custom domain the issuer is the custom host, see `algizian_custom_domain`.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"created_at":  schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		},
 	}
 }
@@ -319,6 +327,7 @@ func fillFromAPI(m *tenantModel, t *client.Tenant, keepBranding bool) {
 	m.Tags = tagsToMap(t.Tags)
 	m.Locked = types.BoolValue(t.Locked)
 	m.MaxScopes = types.Int64Value(t.Limits.MaxScopesPerRequest)
+	m.SigningAlg = optString(t.IDTokenSignedResponseAlg)
 	m.Issuer = types.StringValue(t.Issuer)
 	m.CreatedAt = types.StringValue(t.CreatedAt)
 	if !keepBranding {
@@ -355,6 +364,9 @@ func (r *tenantResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	if !plan.MaxScopes.IsUnknown() && !plan.MaxScopes.IsNull() && plan.MaxScopes.ValueInt64() != defaultMaxScopes {
 		body["limits"] = map[string]any{"maxScopesPerRequest": plan.MaxScopes.ValueInt64()}
+	}
+	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() {
+		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
 	}
 	if tg, d := tagsFromMap(ctx, plan.Tags); len(tg) > 0 {
 		body["tags"] = tg
@@ -466,6 +478,9 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if !plan.MaxScopes.IsUnknown() && !plan.MaxScopes.Equal(st.MaxScopes) {
 		body["limits"] = map[string]any{"maxScopesPerRequest": plan.MaxScopes.ValueInt64()}
 	}
+	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() && !plan.SigningAlg.Equal(st.SigningAlg) {
+		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
+	}
 	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(st.Tags) {
 		tg, d := tagsFromMap(ctx, plan.Tags)
 		resp.Diagnostics.Append(d...)
@@ -510,6 +525,9 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 		}
 		if plan.MaxScopes.IsUnknown() {
 			plan.MaxScopes = st.MaxScopes
+		}
+		if plan.SigningAlg.IsUnknown() {
+			plan.SigningAlg = st.SigningAlg
 		}
 	}
 	// the logo: upload when the file content changed, remove when the attribute was removed

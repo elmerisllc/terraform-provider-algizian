@@ -36,6 +36,7 @@ type tenantDataModel struct {
 	CustomDomainIssuer   types.String `tfsdk:"custom_domain_issuer"`
 	Tags                 types.Map    `tfsdk:"tags"`
 	Locked               types.Bool   `tfsdk:"locked"`
+	SigningAlg           types.String `tfsdk:"id_token_signed_response_alg"`
 	CreatedAt            types.String `tfsdk:"created_at"`
 }
 
@@ -47,18 +48,19 @@ func (r *tenantDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 	resp.Schema = schema.Schema{
 		Description: "Read a tenant, for example to use its issuer in an application's configuration.",
 		Attributes: map[string]schema.Attribute{
-			"id":                     schema.StringAttribute{Computed: true},
-			"slug":                   schema.StringAttribute{Required: true},
-			"name":                   schema.StringAttribute{Computed: true},
-			"org":                    schema.StringAttribute{Computed: true},
-			"providers":              schema.SetAttribute{Computed: true, ElementType: types.StringType},
-			"issuer":                 schema.StringAttribute{Computed: true, Description: "The `<slug>.algizian.com` issuer."},
-			"custom_domain_hostname": schema.StringAttribute{Computed: true},
-			"custom_domain_status":   schema.StringAttribute{Computed: true},
-			"custom_domain_issuer":   schema.StringAttribute{Computed: true, Description: "The issuer to use once the custom domain is active."},
-			"tags":                   schema.MapAttribute{Computed: true, ElementType: types.StringType},
-			"locked":                 schema.BoolAttribute{Computed: true, Description: "Whether the deletion lock is on."},
-			"created_at":             schema.StringAttribute{Computed: true},
+			"id":                           schema.StringAttribute{Computed: true},
+			"slug":                         schema.StringAttribute{Required: true},
+			"name":                         schema.StringAttribute{Computed: true},
+			"org":                          schema.StringAttribute{Computed: true},
+			"providers":                    schema.SetAttribute{Computed: true, ElementType: types.StringType},
+			"issuer":                       schema.StringAttribute{Computed: true, Description: "The `<slug>.algizian.com` issuer."},
+			"custom_domain_hostname":       schema.StringAttribute{Computed: true},
+			"custom_domain_status":         schema.StringAttribute{Computed: true},
+			"custom_domain_issuer":         schema.StringAttribute{Computed: true, Description: "The issuer to use once the custom domain is active."},
+			"tags":                         schema.MapAttribute{Computed: true, ElementType: types.StringType},
+			"locked":                       schema.BoolAttribute{Computed: true, Description: "Whether the deletion lock is on."},
+			"id_token_signed_response_alg": schema.StringAttribute{Computed: true, Description: "`RS256` or `ES256`: the signing algorithm new clients of the tenant start with. _Added in 0.6.0._"},
+			"created_at":                   schema.StringAttribute{Computed: true},
 		},
 	}
 }
@@ -81,6 +83,7 @@ func (r *tenantDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	m.ID, m.Name, m.Org = types.StringValue(t.Slug), types.StringValue(t.Name), optString(t.Org)
 	m.Tags = tagsToMap(t.Tags)
 	m.Locked = types.BoolValue(t.Locked)
+	m.SigningAlg = optString(t.IDTokenSignedResponseAlg)
 	m.Providers, m.Issuer, m.CreatedAt = setOf(t.Providers), types.StringValue(t.Issuer), types.StringValue(t.CreatedAt)
 	m.CustomDomainHostname, m.CustomDomainStatus, m.CustomDomainIssuer = types.StringNull(), types.StringNull(), types.StringNull()
 	if d := t.CustomDomain; d != nil {

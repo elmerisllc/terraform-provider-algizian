@@ -22,12 +22,20 @@ resource "algizian_client" "web" {
 
   # Where the end-session endpoint may send the person back to after sign-out.
   post_logout_redirect_uris = ["https://app.example.com/signed-out"]
+
+  # Signing algorithm of this client's tokens ("RS256" or "ES256"). Left out, a new client
+  # takes the tenant's value and keeps it.
+  id_token_signed_response_alg = "ES256"
 }
 
 resource "algizian_client" "mobile" {
   tenant        = algizian_tenant.myapp.slug
   name          = "MyApp mobile"
   redirect_uris = ["com.example.myapp:/oauth2redirect"]
+
+  # Show the sign-in screen on every request, as if prompt=login were sent. For apps whose
+  # sign-out cannot end the browser session, so the next person is not signed in automatically.
+  login_prompt = "always"
 }
 
 # A third-party style client: people see the consent screen with a switch per scope,
@@ -63,6 +71,8 @@ output "web_client_secret" {
 
 - `first_party` (Boolean) A first-party client skips the consent screen.
 - `grant_types` (Set of String) `authorization_code` and/or `refresh_token`.
+- `id_token_signed_response_alg` (String) Signing algorithm of the ID tokens and access tokens of this client: exactly `RS256` or `ES256` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. _Added in 0.6.0._
+- `login_prompt` (String) `default` (the usual single sign-on) or `always`: every sign-in request of this client shows the sign-in screen, as if `prompt=login` were sent, even when the person has a live session, and `prompt=none` is answered with `login_required`. Use `always` for mobile apps whose sign-out cannot end the browser session. _Added in 0.6.0._
 - `post_logout_redirect_uris` (List of String) Exact addresses the end-session endpoint (`/logout`) may send the person back to (0 to 20; same rules as `redirect_uris`). A client without any keeps the older rule that only an address on the same site is accepted, so set them for a sign-out that returns to your app. _Added in 0.5.0._
 - `required_scopes` (Set of String) Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false. _Added in 0.3.0._
 - `tags` (Map of String) Free labels (at most 20; keys start with a letter and use `a-z 0-9 . _ : -`, values up to 256 characters). Algizian never reads them. The map replaces the object's tags as a whole; set `{}` to clear them.

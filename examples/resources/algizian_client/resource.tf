@@ -7,12 +7,20 @@ resource "algizian_client" "web" {
 
   # Where the end-session endpoint may send the person back to after sign-out.
   post_logout_redirect_uris = ["https://app.example.com/signed-out"]
+
+  # Signing algorithm of this client's tokens ("RS256" or "ES256"). Left out, a new client
+  # takes the tenant's value and keeps it.
+  id_token_signed_response_alg = "ES256"
 }
 
 resource "algizian_client" "mobile" {
   tenant        = algizian_tenant.myapp.slug
   name          = "MyApp mobile"
   redirect_uris = ["com.example.myapp:/oauth2redirect"]
+
+  # Show the sign-in screen on every request, as if prompt=login were sent. For apps whose
+  # sign-out cannot end the browser session, so the next person is not signed in automatically.
+  login_prompt = "always"
 }
 
 # A third-party style client: people see the consent screen with a switch per scope,

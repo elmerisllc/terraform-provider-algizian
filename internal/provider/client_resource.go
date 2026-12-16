@@ -40,6 +40,8 @@ type clientModel struct {
 	GrantTypes     types.Set    `tfsdk:"grant_types"`
 	RequiredScopes types.Set    `tfsdk:"required_scopes"`
 	PostLogoutURIs types.List   `tfsdk:"post_logout_redirect_uris"`
+	LoginPrompt    types.String `tfsdk:"login_prompt"`
+	SigningAlg     types.String `tfsdk:"id_token_signed_response_alg"`
 	Tags           types.Map    `tfsdk:"tags"`
 	ClientSecret   types.String `tfsdk:"client_secret"`
 	Registration   types.String `tfsdk:"registration"`
@@ -83,6 +85,17 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Default:     listdefault.StaticValue(listOf([]string{})),
 				Description: "Exact addresses the end-session endpoint (`/logout`) may send the person back to (0 to 20; same rules as `redirect_uris`). A client without any keeps the older rule that only an address on the same site is accepted, so set them for a sign-out that returns to your app. _Added in 0.5.0._",
 			},
+			"login_prompt": schema.StringAttribute{
+				Optional: true, Computed: true, Default: stringdefault.StaticString("default"),
+				Description: "`default` (the usual single sign-on) or `always`: every sign-in request of this client shows the sign-in screen, as if `prompt=login` were sent, even when the person has a live session, and `prompt=none` is answered with `login_required`. Use `always` for mobile apps whose sign-out cannot end the browser session. _Added in 0.6.0._",
+				Validators:  []validator.String{stringvalidator.OneOf("always", "default")},
+			},
+			"id_token_signed_response_alg": schema.StringAttribute{
+				Optional: true, Computed: true,
+				Description:   "Signing algorithm of the ID tokens and access tokens of this client: exactly `RS256` or `ES256` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. _Added in 0.6.0._",
+				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 			"tags": schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
 			"client_secret": schema.StringAttribute{
 				Computed: true, Sensitive: true,
@@ -108,6 +121,11 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 	m.GrantTypes = setOf(c.GrantTypes)
 	m.RequiredScopes = setOf(c.RequiredScopes)
 	m.PostLogoutURIs = listOf(c.PostLogoutRedirectURIs)
+	m.LoginPrompt = types.StringValue(c.LoginPrompt)
+	if c.LoginPrompt == "" {
+		m.LoginPrompt = types.StringValue("default")
+	}
+	m.SigningAlg = optString(c.IDTokenSignedResponseAlg)
 	m.Tags = tagsToMap(c.Tags)
 	m.Registration = types.StringValue(c.Registration)
 }
@@ -135,7 +153,10 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "type": plan.Type.ValueString(),
 		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
-		"postLogoutRedirectUris": logout,
+		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(),
+	}
+	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() {
+		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
 	}
 	tg, d := tagsFromMap(ctx, plan.Tags)
 	resp.Diagnostics.Append(d...)
@@ -194,7 +215,10 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
-		"postLogoutRedirectUris": logout,
+		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(),
+	}
+	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() && !plan.SigningAlg.Equal(st.SigningAlg) {
+		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
 	}
 	if !plan.Tags.IsUnknown() {
 		tg, d := tagsFromMap(ctx, plan.Tags)

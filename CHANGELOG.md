@@ -2,6 +2,20 @@
 
 All notable changes to this provider, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/), versions follow [Semantic Versioning](https://semver.org/). Every release has an entry here, and the text of a release's entry is also its release notes on GitHub. Until 1.0 a minor version (0.x.0) may add resources and arguments; read the "Upgrade notes" of an entry before you update.
 
+## 0.6.0 - 2026-12-16
+
+### Added
+
+- `algizian_client` has a new argument `login_prompt`: `default` (the usual single sign-on) or `always`. With `always` every sign-in request of the client shows the sign-in screen, as if `prompt=login` were sent, even when the person has a live session, and `prompt=none` is answered with `login_required`. Use it for apps whose sign-out cannot end the browser session. Default `default`.
+- `algizian_tenant` and `algizian_client` have a new argument `id_token_signed_response_alg`: the signing algorithm of the ID tokens and access tokens, exactly `RS256` or `ES256`. On a tenant it is the value new clients start with; on a client it is that client's own value. A client created without it takes the tenant's value (`RS256` when the tenant has none) and keeps it, so changing the tenant later does not change existing clients.
+- The data source `algizian_tenant` has a new attribute `id_token_signed_response_alg`.
+
+### Upgrade notes
+
+- From 0.5.x there is nothing to change and a plan shows no changes: `id_token_signed_response_alg` is optional and, when you leave it out, the provider reads and keeps the value the tenant or client has on the server (so a tenant already set to `ES256` is not changed back). `login_prompt` defaults to `default`, which is what every client has unless it was switched to `always` by another tool; a client set to `always` outside Terraform will plan a change back to `default` until you set `login_prompt = "always"`.
+- Needs the current Algizian service: the management API must accept `loginPrompt` and `idTokenSignedResponseAlg` (both live at id.algizian.com).
+- `terraform init -upgrade` fetches 0.6.0. Pin `version = "~> 0.6"` to stay on this line.
+
 ## 0.5.0 - 2026-12-16
 
 ### Added

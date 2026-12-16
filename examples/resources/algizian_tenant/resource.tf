@@ -9,6 +9,10 @@ resource "algizian_tenant" "myapp" {
   # Scopes one authorization or token request may carry (default 100, at most 500).
   max_scopes_per_request = 100
 
+  # Signing algorithm for the tokens of new clients: "RS256" or "ES256". Left out, the value the
+  # tenant has is kept.
+  id_token_signed_response_alg = "ES256"
+
   branding = {
     display_name  = "MyApp"
     primary_color = "#1f6feb"

@@ -175,8 +175,9 @@ type Tenant struct {
 	Limits    struct {
 		MaxScopesPerRequest int64 `json:"maxScopesPerRequest"`
 	} `json:"limits"`
-	CreatedAt    string        `json:"createdAt"`
-	CustomDomain *CustomDomain `json:"customDomain"`
+	IDTokenSignedResponseAlg string        `json:"idTokenSignedResponseAlg"`
+	CreatedAt                string        `json:"createdAt"`
+	CustomDomain             *CustomDomain `json:"customDomain"`
 }
 
 type CustomDomain struct {
@@ -193,18 +194,20 @@ type CustomDomain struct {
 }
 
 type OIDCClient struct {
-	ID                     string            `json:"id"`
-	Tenant                 string            `json:"tenant"`
-	Name                   string            `json:"name"`
-	RedirectURIs           []string          `json:"redirectUris"`
-	Type                   string            `json:"type"`
-	GrantTypes             []string          `json:"grantTypes"`
-	Tags                   map[string]string `json:"tags"`
-	FirstParty             bool              `json:"firstParty"`
-	RequiredScopes         []string          `json:"requiredScopes"`
-	PostLogoutRedirectURIs []string          `json:"postLogoutRedirectUris"`
-	Registration           string            `json:"registration"`
-	ClientSecret           string            `json:"clientSecret"`
+	ID                       string            `json:"id"`
+	Tenant                   string            `json:"tenant"`
+	Name                     string            `json:"name"`
+	RedirectURIs             []string          `json:"redirectUris"`
+	Type                     string            `json:"type"`
+	GrantTypes               []string          `json:"grantTypes"`
+	Tags                     map[string]string `json:"tags"`
+	FirstParty               bool              `json:"firstParty"`
+	RequiredScopes           []string          `json:"requiredScopes"`
+	PostLogoutRedirectURIs   []string          `json:"postLogoutRedirectUris"`
+	LoginPrompt              string            `json:"loginPrompt"`
+	IDTokenSignedResponseAlg string            `json:"idTokenSignedResponseAlg"`
+	Registration             string            `json:"registration"`
+	ClientSecret             string            `json:"clientSecret"`
 }
 
 type ProviderState struct {

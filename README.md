@@ -34,14 +34,14 @@ Every resource and data source has a reference page with arguments, attributes, 
 
 ## Install
 
-Install from the [Terraform Registry](https://registry.terraform.io/providers/elmerisllc/algizian/latest) or the [OpenTofu registry](https://search.opentofu.org/provider/elmerisllc/algizian/latest): the `required_providers` block above is all you need, and `terraform init` (or `tofu init`) downloads the provider and checks its signature. Add `version = "~> 0.5"` to pin a release line.
+Install from the [Terraform Registry](https://registry.terraform.io/providers/elmerisllc/algizian/latest) or the [OpenTofu registry](https://search.opentofu.org/provider/elmerisllc/algizian/latest): the `required_providers` block above is all you need, and `terraform init` (or `tofu init`) downloads the provider and checks its signature. Add `version = "~> 0.6"` to pin a release line.
 
 ### Install without a registry
 
 If you cannot reach a registry, download the release files from [GitHub Releases](https://github.com/elmerisllc/terraform-provider-algizian/releases). Each release carries a zip per platform, a `SHA256SUMS` file and its signature `SHA256SUMS.sig`, signed with the key `ED44 4BC2 F9FA 6B97 77FA  2DD3 2AAD E6A6 6F09 51D4` (public key: [KEYS.asc](KEYS.asc)).
 
 ```sh
-VERSION=0.5.0; OS=linux; ARCH=amd64   # OS: linux, darwin, windows, freebsd; ARCH: amd64, arm64, 386, arm
+VERSION=0.6.0; OS=linux; ARCH=amd64   # OS: linux, darwin, windows, freebsd; ARCH: amd64, arm64, 386, arm
 BASE=https://github.com/elmerisllc/terraform-provider-algizian/releases/download/v$VERSION
 ZIP=terraform-provider-algizian_${VERSION}_${OS}_${ARCH}.zip
 SUMS=terraform-provider-algizian_${VERSION}_SHA256SUMS
@@ -81,14 +81,14 @@ Resources: `algizian_tenant`, `algizian_custom_domain`, `algizian_client`, `algi
 
 ## Upgrading
 
-Every release is described in [CHANGELOG.md](CHANGELOG.md) (also the text of its [GitHub release](https://github.com/elmerisllc/terraform-provider-algizian/releases)), with upgrade notes for anything that needs a step from you. Each argument added since 0.2.0 says "Added in x.y.z" in its reference page. Until 1.0 a new minor version may add resources and arguments; pin `version = "~> 0.5"` and update on purpose with `terraform init -upgrade`.
+Every release is described in [CHANGELOG.md](CHANGELOG.md) (also the text of its [GitHub release](https://github.com/elmerisllc/terraform-provider-algizian/releases)), with upgrade notes for anything that needs a step from you. Each argument added since 0.2.0 says "Added in x.y.z" in its reference page. Until 1.0 a new minor version may add resources and arguments; pin `version = "~> 0.6"` and update on purpose with `terraform init -upgrade`.
 
 **From the manually installed 0.1.0 binary to the Registry.** 0.1.0 was installed by hand from a release zip. To move to the Registry:
 
 1. Remove the manual install: delete `terraform-provider-algizian_*` from your local plugin folder (for example `~/.terraform.d/plugins/registry.terraform.io/elmerisllc/algizian/`) and any `filesystem_mirror` or `dev_overrides` entry for it.
-2. In `required_providers` use `source = "elmerisllc/algizian"` (the same address as before) and set `version = "~> 0.5"`.
+2. In `required_providers` use `source = "elmerisllc/algizian"` (the same address as before) and set `version = "~> 0.6"`.
 3. Run `terraform init -upgrade`. Terraform downloads the signed release and records its checksums in `.terraform.lock.hcl`; commit that file.
-4. Run `terraform plan`. Your state and resources are unchanged: the provider keeps the same address and resource names, and the new arguments are optional, so a plan shows no changes. The `~> 0.5` pin and the `.terraform.lock.hcl` update are the only edits.
+4. Run `terraform plan`. Your state and resources are unchanged: the provider keeps the same address and resource names, and the new arguments are optional, so a plan shows no changes. The `~> 0.6` pin and the `.terraform.lock.hcl` update are the only edits.
 
 OpenTofu users do the same with `tofu init -upgrade`.
 

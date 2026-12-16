@@ -148,7 +148,7 @@ func (f *fakeAPI) createTenant(slug, org string, body map[string]any) {
 	if tg, ok := body["tags"].(map[string]any); ok {
 		tags = tg
 	}
-	t := map[string]any{"slug": slug, "tags": tags, "name": name, "issuer": "https://" + slug + ".algizian.test", "branding": branding, "providers": providers, "locked": body["locked"] == true, "limits": limitsOf(nil, body["limits"]), "createdAt": time.Now().UTC().Format(time.RFC3339)}
+	t := map[string]any{"slug": slug, "tags": tags, "name": name, "issuer": "https://" + slug + ".algizian.test", "branding": branding, "providers": providers, "locked": body["locked"] == true, "limits": limitsOf(nil, body["limits"]), "idTokenSignedResponseAlg": algOr(body["idTokenSignedResponseAlg"], nil), "createdAt": time.Now().UTC().Format(time.RFC3339)}
 	if org != "" {
 		t["org"] = org
 	}
@@ -178,6 +178,9 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		}
 		if v, ok := body["locked"]; ok {
 			t["locked"] = v
+		}
+		if v, ok := body["idTokenSignedResponseAlg"]; ok {
+			t["idTokenSignedResponseAlg"] = v
 		}
 		if v, ok := body["limits"]; ok {
 			t["limits"] = limitsOf(t["limits"], v)
@@ -279,7 +282,8 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 	case rest == "clients" && m == "POST":
 		f.n++
 		id := fmt.Sprintf("c_%d", f.n)
-		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "postLogoutRedirectUris": orEmptyList(body["postLogoutRedirectUris"]), "registration": "api"}
+		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "postLogoutRedirectUris": orEmptyList(body["postLogoutRedirectUris"]), "registration": "api",
+			"loginPrompt": algOr(body["loginPrompt"], "default"), "idTokenSignedResponseAlg": algOr(body["idTokenSignedResponseAlg"], f.tenants[slug]["idTokenSignedResponseAlg"])}
 		if c["type"] == nil {
 			c["type"] = "public"
 		}
@@ -303,7 +307,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		case "GET":
 			out(200, c)
 		case "PATCH":
-			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "postLogoutRedirectUris", "tags"} {
+			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "postLogoutRedirectUris", "loginPrompt", "idTokenSignedResponseAlg", "tags"} {
 				if v, ok := body[k]; ok {
 					c[k] = v
 				}
@@ -494,4 +498,15 @@ func limitsOf(cur, patch any) map[string]any {
 		}
 	}
 	return out
+}
+
+// algOr returns the value when it is a non-empty string, else the fallback (the tenant value or RS256 like the API).
+func algOr(v any, fallback any) any {
+	if s, ok := v.(string); ok && s != "" {
+		return s
+	}
+	if fallback == nil {
+		return "RS256"
+	}
+	return fallback
 }

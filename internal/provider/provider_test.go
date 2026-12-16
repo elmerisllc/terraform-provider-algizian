@@ -718,3 +718,72 @@ resource "algizian_test_login_token" "ci" {
 		},
 	})
 }
+
+func TestTenantSigningAlgIsKeptWhenNotConfigured(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	cfgAlg := func(extra string) string {
+		return cfg(f, `
+resource "algizian_tenant" "t" {
+`+extra+`
+}`)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfgAlg(``), Check: resource.TestCheckResourceAttr("algizian_tenant.t", "id_token_signed_response_alg", "RS256")},
+			{Config: cfgAlg(`id_token_signed_response_alg = "ES256"`), Check: resource.TestCheckResourceAttr("algizian_tenant.t", "id_token_signed_response_alg", "ES256")},
+			// the attribute is removed again: the server value stays and no change is planned
+			{Config: cfgAlg(`id_token_signed_response_alg = "es256"`), ExpectError: regexp.MustCompile(`(?s)RS256.*ES256`)},
+			{Config: cfgAlg(``), PlanOnly: true},
+			{Config: cfgAlg(``), Check: resource.TestCheckResourceAttr("algizian_tenant.t", "id_token_signed_response_alg", "ES256")},
+		},
+	})
+}
+
+func TestClientLoginPromptAndSigningAlg(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	cfgC := func(extra string) string {
+		return cfg(f, `
+resource "algizian_tenant" "t" {
+  id_token_signed_response_alg = "ES256"
+}
+resource "algizian_client" "app" {
+  tenant        = algizian_tenant.t.slug
+  name          = "App"
+  redirect_uris = ["https://app.example.com/cb"]
+`+extra+`
+}
+resource "algizian_client" "plain" {
+  tenant        = algizian_tenant.t.slug
+  name          = "Plain"
+  redirect_uris = ["https://plain.example.com/cb"]
+}`)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfgC(``),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_client.app", "login_prompt", "default"),
+					resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "ES256"), // inherited from the tenant
+				),
+			},
+			{
+				Config: cfgC(`login_prompt = "always"
+  id_token_signed_response_alg = "RS256"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_client.app", "login_prompt", "always"),
+					resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "RS256"),
+					resource.TestCheckResourceAttr("algizian_client.plain", "login_prompt", "default"),
+				),
+			},
+			{Config: cfgC(`login_prompt = "sometimes"`), ExpectError: regexp.MustCompile(`login_prompt`)},
+			{Config: cfgC(`id_token_signed_response_alg = "HS256"`), ExpectError: regexp.MustCompile(`id_token_signed_response_alg`)},
+			{Config: cfgC(`login_prompt = "always"
+  id_token_signed_response_alg = "RS256"`), PlanOnly: true},
+		},
+	})
+}

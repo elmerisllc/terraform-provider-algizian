@@ -36,6 +36,7 @@ output "issuer" {
 - `custom_domain_issuer` (String) The issuer to use once the custom domain is active.
 - `custom_domain_status` (String)
 - `id` (String) The ID of this resource.
+- `id_token_signed_response_alg` (String) `RS256` or `ES256`: the signing algorithm new clients of the tenant start with. _Added in 0.6.0._
 - `issuer` (String) The `<slug>.algizian.com` issuer.
 - `locked` (Boolean) Whether the deletion lock is on.
 - `name` (String)
