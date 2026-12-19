@@ -203,6 +203,7 @@ type OIDCClient struct {
 	Tags                     map[string]string `json:"tags"`
 	FirstParty               bool              `json:"firstParty"`
 	RequiredScopes           []string          `json:"requiredScopes"`
+	MetadataClaims           []string          `json:"metadataClaims"`
 	PostLogoutRedirectURIs   []string          `json:"postLogoutRedirectUris"`
 	LoginPrompt              string            `json:"loginPrompt"`
 	IDTokenSignedResponseAlg string            `json:"idTokenSignedResponseAlg"`

@@ -31,6 +31,7 @@ resource "algizian_client" "partner" {
   redirect_uris   = ["https://partner.example.com/callback"]
   first_party     = false
   required_scopes = ["invoices:read"]
+  metadata_claims = ["plan"]
 }
 
 output "web_client_id" {

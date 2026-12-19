@@ -40,6 +40,7 @@ type clientModel struct {
 	GrantTypes     types.Set    `tfsdk:"grant_types"`
 	RequiredScopes types.Set    `tfsdk:"required_scopes"`
 	PostLogoutURIs types.List   `tfsdk:"post_logout_redirect_uris"`
+	MetadataClaims types.Set    `tfsdk:"metadata_claims"`
 	LoginPrompt    types.String `tfsdk:"login_prompt"`
 	SigningAlg     types.String `tfsdk:"id_token_signed_response_alg"`
 	Tags           types.Map    `tfsdk:"tags"`
@@ -79,6 +80,11 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Optional: true, Computed: true, ElementType: types.StringType,
 				Default:     setdefault.StaticValue(setOf([]string{})),
 				Description: "Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false. _Added in 0.3.0._",
+			},
+			"metadata_claims": schema.SetAttribute{
+				Optional: true, Computed: true, ElementType: types.StringType,
+				Default:     setdefault.StaticValue(setOf([]string{})),
+				Description: "Top-level keys of the user metadata that become claims in this client's ID token and userinfo (up to 20; a key must not be a standard claim name such as `email`). Metadata is never in a token unless a client lists the key here, and never in access tokens. _Added in 0.7.0._",
 			},
 			"post_logout_redirect_uris": schema.ListAttribute{
 				Optional: true, Computed: true, ElementType: types.StringType,
@@ -120,6 +126,7 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 	m.FirstParty = types.BoolValue(c.FirstParty)
 	m.GrantTypes = setOf(c.GrantTypes)
 	m.RequiredScopes = setOf(c.RequiredScopes)
+	m.MetadataClaims = setOf(c.MetadataClaims)
 	m.PostLogoutURIs = listOf(c.PostLogoutRedirectURIs)
 	m.LoginPrompt = types.StringValue(c.LoginPrompt)
 	if c.LoginPrompt == "" {
@@ -142,6 +149,11 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	resp.Diagnostics.Append(d...)
 	required, d := stringSet(ctx, plan.RequiredScopes)
 	resp.Diagnostics.Append(d...)
+	claims, d := stringSet(ctx, plan.MetadataClaims)
+	resp.Diagnostics.Append(d...)
+	if claims == nil {
+		claims = []string{}
+	}
 	logout, d := stringList(ctx, plan.PostLogoutURIs)
 	resp.Diagnostics.Append(d...)
 	if logout == nil {
@@ -152,7 +164,7 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "type": plan.Type.ValueString(),
-		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
+		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required, "metadataClaims": claims,
 		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(),
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() {
@@ -205,6 +217,11 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	resp.Diagnostics.Append(d...)
 	required, d := stringSet(ctx, plan.RequiredScopes)
 	resp.Diagnostics.Append(d...)
+	claims, d := stringSet(ctx, plan.MetadataClaims)
+	resp.Diagnostics.Append(d...)
+	if claims == nil {
+		claims = []string{}
+	}
 	logout, d := stringList(ctx, plan.PostLogoutURIs)
 	resp.Diagnostics.Append(d...)
 	if logout == nil {
@@ -214,7 +231,7 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 	body := map[string]any{
-		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required,
+		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required, "metadataClaims": claims,
 		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(),
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() && !plan.SigningAlg.Equal(st.SigningAlg) {

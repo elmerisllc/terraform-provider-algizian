@@ -283,7 +283,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 	case rest == "clients" && m == "POST":
 		f.n++
 		id := fmt.Sprintf("c_%d", f.n)
-		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "postLogoutRedirectUris": orEmptyList(body["postLogoutRedirectUris"]), "registration": "api",
+		c := map[string]any{"id": id, "tenant": slug, "tags": orEmpty(body["tags"]), "name": body["name"], "redirectUris": body["redirectUris"], "type": body["type"], "grantTypes": body["grantTypes"], "firstParty": body["firstParty"], "requiredScopes": orEmptyList(body["requiredScopes"]), "metadataClaims": orEmptyList(body["metadataClaims"]), "postLogoutRedirectUris": orEmptyList(body["postLogoutRedirectUris"]), "registration": "api",
 			"loginPrompt": algOr(body["loginPrompt"], "default"), "idTokenSignedResponseAlg": algOr(body["idTokenSignedResponseAlg"], f.tenants[slug]["idTokenSignedResponseAlg"])}
 		if c["type"] == nil {
 			c["type"] = "public"
@@ -311,7 +311,7 @@ func (f *fakeAPI) tenantRoutes(w http.ResponseWriter, m string, seg []string, bo
 		case "GET":
 			out(200, c)
 		case "PATCH":
-			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "postLogoutRedirectUris", "loginPrompt", "idTokenSignedResponseAlg", "tags"} {
+			for _, k := range []string{"name", "redirectUris", "firstParty", "grantTypes", "requiredScopes", "metadataClaims", "postLogoutRedirectUris", "loginPrompt", "idTokenSignedResponseAlg", "tags"} {
 				if v, ok := body[k]; ok {
 					c[k] = v
 				}

@@ -192,9 +192,11 @@ resource "algizian_client" "mobile" {
   redirect_uris   = ["com.example.app:/cb"]
   first_party     = false
   required_scopes = ["email"]
+  metadata_claims = ["plan"]
 }`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("algizian_client.mobile", "required_scopes.#", "1"),
+					resource.TestCheckResourceAttr("algizian_client.mobile", "metadata_claims.#", "1"),
 					resource.TestCheckResourceAttr("algizian_client.web", "name", "Web app"),
 					resource.TestCheckResourceAttr("algizian_client.web", "redirect_uris.#", "2"),
 					resource.TestMatchResourceAttr("algizian_client.web", "client_secret", regexp.MustCompile(`^cs_c_`)),
