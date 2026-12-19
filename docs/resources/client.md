@@ -23,7 +23,7 @@ resource "algizian_client" "web" {
   # Where the end-session endpoint may send the person back to after sign-out.
   post_logout_redirect_uris = ["https://app.example.com/signed-out"]
 
-  # Signing algorithm of this client's tokens ("RS256" or "ES256"). Left out, a new client
+  # Signing algorithm of this client's tokens ("RS256" or "ES256"; "ML-DSA-44/65/87" is a post-quantum opt-in, only if your token library verifies it). Left out, a new client
   # takes the tenant's value and keeps it.
   id_token_signed_response_alg = "ES256"
 }
@@ -71,7 +71,7 @@ output "web_client_secret" {
 
 - `first_party` (Boolean) A first-party client skips the consent screen.
 - `grant_types` (Set of String) `authorization_code` and/or `refresh_token`.
-- `id_token_signed_response_alg` (String) Signing algorithm of the ID tokens and access tokens of this client: exactly `RS256` or `ES256` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. _Added in 0.6.0._
+- `id_token_signed_response_alg` (String) Signing algorithm of the ID tokens of this client (RS256 and ES256 also sign its access tokens): exactly `RS256`, `ES256` or the post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. **ML-DSA is an opt-in for this client only:** choose it only if the library that verifies its ID tokens supports ML-DSA and `AKP` keys (for example `jose` on Node.js 24.7 or newer); many libraries do not yet and refuse such a token. ID tokens are about 3.6 KB (`ML-DSA-44`), 4.8 KB (`ML-DSA-65`) or 6.5 KB (`ML-DSA-87`), too large for a cookie, and the client's access tokens stay `RS256`. `RS256` is the default and the fallback; it is not available as a tenant value. _ML-DSA values added in the next release._
 - `login_prompt` (String) `default` (the usual single sign-on) or `always`: every sign-in request of this client shows the sign-in screen, as if `prompt=login` were sent, even when the person has a live session, and `prompt=none` is answered with `login_required`. Use `always` for mobile apps whose sign-out cannot end the browser session. _Added in 0.6.0._
 - `post_logout_redirect_uris` (List of String) Exact addresses the end-session endpoint (`/logout`) may send the person back to (0 to 20; same rules as `redirect_uris`). A client without any keeps the older rule that only an address on the same site is accepted, so set them for a sign-out that returns to your app. _Added in 0.5.0._
 - `required_scopes` (Set of String) Scopes the person cannot switch off on the consent screen (up to 20), besides `openid` and the scopes the tenant's scope catalog marks `essential`. Only matters when `first_party` is false. _Added in 0.3.0._

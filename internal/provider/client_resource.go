@@ -92,8 +92,8 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"id_token_signed_response_alg": schema.StringAttribute{
 				Optional: true, Computed: true,
-				Description:   "Signing algorithm of the ID tokens and access tokens of this client: exactly `RS256` or `ES256` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. _Added in 0.6.0._",
-				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256")},
+				Description:   "Signing algorithm of the ID tokens of this client (RS256 and ES256 also sign its access tokens): exactly `RS256`, `ES256` or the post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. **ML-DSA is an opt-in for this client only:** choose it only if the library that verifies its ID tokens supports ML-DSA and `AKP` keys (for example `jose` on Node.js 24.7 or newer); many libraries do not yet and refuse such a token. ID tokens are about 3.6 KB (`ML-DSA-44`), 4.8 KB (`ML-DSA-65`) or 6.5 KB (`ML-DSA-87`), too large for a cookie, and the client's access tokens stay `RS256`. `RS256` is the default and the fallback; it is not available as a tenant value. _ML-DSA values added in the next release._",
+				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"tags": schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
