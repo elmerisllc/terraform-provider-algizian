@@ -832,6 +832,12 @@ resource "algizian_client" "plain" {
 			{Config: cfgC(`login_prompt = "always"
   identity_claims = "id_token"
   id_token_signed_response_alg = "RS256"`), PlanOnly: true},
+			{Config: cfgC(`identity_claims = "everything"`), ExpectError: regexp.MustCompile(`identity_claims`)},
+			{Config: cfgC(`login_prompt = "sometimes"`), ExpectError: regexp.MustCompile(`login_prompt`)},
+			{Config: cfgC(`id_token_signed_response_alg = "HS256"`), ExpectError: regexp.MustCompile(`id_token_signed_response_alg`)},
+			{Config: cfgC(`login_prompt = "always"
+  identity_claims = "id_token"
+  id_token_signed_response_alg = "RS256"`), PlanOnly: true},
 			{
 				Config: cfgC(`access_token_format = "opaque"`),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -840,6 +846,7 @@ resource "algizian_client" "plain" {
 				),
 			},
 			{Config: cfgC(`access_token_format = "reference"`), ExpectError: regexp.MustCompile(`access_token_format`)},
+			{Config: cfgC(`access_token_format = "opaque"`), PlanOnly: true},
 		},
 	})
 }
