@@ -176,6 +176,7 @@ type Tenant struct {
 		MaxScopesPerRequest int64 `json:"maxScopesPerRequest"`
 	} `json:"limits"`
 	IDTokenSignedResponseAlg string        `json:"idTokenSignedResponseAlg"`
+	AccessTokenSignedResponseAlg string    `json:"accessTokenSignedResponseAlg"`
 	CreatedAt                string        `json:"createdAt"`
 	CustomDomain             *CustomDomain `json:"customDomain"`
 }
@@ -207,6 +208,7 @@ type OIDCClient struct {
 	PostLogoutRedirectURIs   []string          `json:"postLogoutRedirectUris"`
 	LoginPrompt              string            `json:"loginPrompt"`
 	IDTokenSignedResponseAlg string            `json:"idTokenSignedResponseAlg"`
+	AccessTokenSignedResponseAlg string        `json:"accessTokenSignedResponseAlg"`
 	Registration             string            `json:"registration"`
 	ClientSecret             string            `json:"clientSecret"`
 }

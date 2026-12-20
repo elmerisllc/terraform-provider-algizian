@@ -51,6 +51,7 @@ type tenantModel struct {
 	Locked     types.Bool   `tfsdk:"locked"`
 	MaxScopes  types.Int64  `tfsdk:"max_scopes_per_request"`
 	SigningAlg types.String `tfsdk:"id_token_signed_response_alg"`
+	AccessAlg  types.String `tfsdk:"access_token_signed_response_alg"`
 	LogoSHA    types.String `tfsdk:"logo_sha256"`
 	Issuer     types.String `tfsdk:"issuer"`
 	CreatedAt  types.String `tfsdk:"created_at"`
@@ -153,7 +154,13 @@ func (r *tenantResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"max_scopes_per_request": schema.Int64Attribute{Optional: true, Computed: true, Default: int64default.StaticInt64(defaultMaxScopes), Description: "Scopes one authorization or token request may carry; a request over the limit fails with `invalid_scope`. Default `100`, at most `500` (a higher limit is set by Algizian support). The whole `scope` parameter is also capped at 16384 characters. _Added in 0.4.0._"},
 			"id_token_signed_response_alg": schema.StringAttribute{
 				Optional: true, Computed: true,
-				Description:   "Signing algorithm of the ID tokens and access tokens for new clients of this tenant: exactly `RS256` or `ES256` (case-sensitive). Left out, the value the tenant has is read and kept (no change is planned). A client created without its own value takes this one and keeps it; existing clients are not changed. _Added in 0.6.0._",
+				Description:   "Signing algorithm of the ID tokens for new clients of this tenant: exactly `RS256` (the default for everything) or `ES256` (case-sensitive; the access token has its own `access_token_signed_response_alg`). Left out, the value the tenant has is read and kept (no change is planned). A client created without its own value takes this one and keeps it; existing clients are not changed. _Added in 0.6.0._",
+				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"access_token_signed_response_alg": schema.StringAttribute{
+				Optional: true, Computed: true,
+				Description:   "Signing algorithm of the access tokens (`at+jwt`) for new clients of this tenant, chosen separately from `id_token_signed_response_alg`: exactly `RS256` (the default for everything) or `ES256` (case-sensitive; the post-quantum values are a per-client opt-in only). Left out, the value the tenant has is read and kept (no change is planned). A client created without its own value takes this one and keeps it; existing clients are not changed. _Added in 0.7.0._",
 				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -328,6 +335,7 @@ func fillFromAPI(m *tenantModel, t *client.Tenant, keepBranding bool) {
 	m.Locked = types.BoolValue(t.Locked)
 	m.MaxScopes = types.Int64Value(t.Limits.MaxScopesPerRequest)
 	m.SigningAlg = optString(t.IDTokenSignedResponseAlg)
+	m.AccessAlg = optString(t.AccessTokenSignedResponseAlg)
 	m.Issuer = types.StringValue(t.Issuer)
 	m.CreatedAt = types.StringValue(t.CreatedAt)
 	if !keepBranding {
@@ -367,6 +375,9 @@ func (r *tenantResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() {
 		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
+	}
+	if !plan.AccessAlg.IsUnknown() && !plan.AccessAlg.IsNull() {
+		body["accessTokenSignedResponseAlg"] = plan.AccessAlg.ValueString()
 	}
 	if tg, d := tagsFromMap(ctx, plan.Tags); len(tg) > 0 {
 		body["tags"] = tg
@@ -481,6 +492,9 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() && !plan.SigningAlg.Equal(st.SigningAlg) {
 		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
 	}
+	if !plan.AccessAlg.IsUnknown() && !plan.AccessAlg.IsNull() && !plan.AccessAlg.Equal(st.AccessAlg) {
+		body["accessTokenSignedResponseAlg"] = plan.AccessAlg.ValueString()
+	}
 	if !plan.Tags.IsUnknown() && !plan.Tags.Equal(st.Tags) {
 		tg, d := tagsFromMap(ctx, plan.Tags)
 		resp.Diagnostics.Append(d...)
@@ -528,6 +542,9 @@ func (r *tenantResource) Update(ctx context.Context, req resource.UpdateRequest,
 		}
 		if plan.SigningAlg.IsUnknown() {
 			plan.SigningAlg = st.SigningAlg
+		}
+		if plan.AccessAlg.IsUnknown() {
+			plan.AccessAlg = st.AccessAlg
 		}
 	}
 	// the logo: upload when the file content changed, remove when the attribute was removed

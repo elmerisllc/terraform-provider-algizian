@@ -31,6 +31,7 @@ output "issuer" {
 
 ### Read-Only
 
+- `access_token_signed_response_alg` (String) `RS256` or `ES256`: the access token signing algorithm new clients of the tenant start with. _Added in 0.7.0._
 - `created_at` (String)
 - `custom_domain_hostname` (String)
 - `custom_domain_issuer` (String) The issuer to use once the custom domain is active.

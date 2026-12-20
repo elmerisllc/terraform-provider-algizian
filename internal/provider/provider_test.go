@@ -743,6 +743,47 @@ resource "algizian_tenant" "t" {
 	})
 }
 
+func TestAccessTokenSigningAlgIsSeparateAndKept(t *testing.T) {
+	f := newFake()
+	defer f.srv.Close()
+	cfgA := func(tenantExtra, clientExtra string) string {
+		return cfg(f, `
+resource "algizian_tenant" "t" {
+`+tenantExtra+`
+}
+resource "algizian_client" "app" {
+  tenant        = algizian_tenant.t.slug
+  name          = "App"
+  redirect_uris = ["https://app.example.com/cb"]
+`+clientExtra+`
+}`)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			// RS256 for both tokens when nothing is set
+			{Config: cfgA(``, ``), Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("algizian_tenant.t", "access_token_signed_response_alg", "RS256"),
+				resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "RS256"),
+				resource.TestCheckResourceAttr("algizian_client.app", "access_token_signed_response_alg", "RS256"),
+			)},
+			// the two are separate: ES256 for the access token only, ML-DSA for the ID token of one client
+			{Config: cfgA(`access_token_signed_response_alg = "ES256"`, `id_token_signed_response_alg = "ML-DSA-65"
+  access_token_signed_response_alg = "ML-DSA-65"`), Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("algizian_tenant.t", "access_token_signed_response_alg", "ES256"),
+				resource.TestCheckResourceAttr("algizian_tenant.t", "id_token_signed_response_alg", "RS256"),
+				resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "ML-DSA-65"),
+				resource.TestCheckResourceAttr("algizian_client.app", "access_token_signed_response_alg", "ML-DSA-65"),
+			)},
+			// left out again: the stored values stay, no change is planned
+			{Config: cfgA(``, `id_token_signed_response_alg = "ML-DSA-65"`), PlanOnly: true},
+			// the tenant takes RS256 or ES256 only
+			{Config: cfgA(`access_token_signed_response_alg = "ML-DSA-65"`, ``), ExpectError: regexp.MustCompile(`access_token_signed_response_alg`)},
+			{Config: cfgA(``, `access_token_signed_response_alg = "es256"`), ExpectError: regexp.MustCompile(`access_token_signed_response_alg`)},
+		},
+	})
+}
+
 func TestClientLoginPromptAndSigningAlg(t *testing.T) {
 	f := newFake()
 	defer f.srv.Close()

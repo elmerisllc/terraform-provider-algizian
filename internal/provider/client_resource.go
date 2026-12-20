@@ -43,6 +43,7 @@ type clientModel struct {
 	MetadataClaims types.Set    `tfsdk:"metadata_claims"`
 	LoginPrompt    types.String `tfsdk:"login_prompt"`
 	SigningAlg     types.String `tfsdk:"id_token_signed_response_alg"`
+	AccessAlg      types.String `tfsdk:"access_token_signed_response_alg"`
 	Tags           types.Map    `tfsdk:"tags"`
 	ClientSecret   types.String `tfsdk:"client_secret"`
 	Registration   types.String `tfsdk:"registration"`
@@ -98,7 +99,13 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"id_token_signed_response_alg": schema.StringAttribute{
 				Optional: true, Computed: true,
-				Description:   "Signing algorithm of the ID tokens of this client (RS256 and ES256 also sign its access tokens): exactly `RS256`, `ES256` or the post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive). Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. **ML-DSA is an opt-in for this client only:** choose it only if the library that verifies its ID tokens supports ML-DSA and `AKP` keys (for example `jose` on Node.js 24.7 or newer); many libraries do not yet and refuse such a token. ID tokens are about 3.6 KB (`ML-DSA-44`), 4.8 KB (`ML-DSA-65`) or 6.5 KB (`ML-DSA-87`), too large for a cookie, and the client's access tokens stay `RS256`. `RS256` is the default and the fallback; it is not available as a tenant value. _ML-DSA values added in the next release._",
+				Description:   "Signing algorithm of the ID tokens of this client: `RS256` (the default for everything), `ES256`, or the opt-in post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive; only if the app's token library verifies ML-DSA and AKP keys). The access token has its own `access_token_signed_response_alg`. Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. _Added in 0.6.0._",
+				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"access_token_signed_response_alg": schema.StringAttribute{
+				Optional: true, Computed: true,
+				Description:   "Signing algorithm of the access tokens (`at+jwt`) of this client, chosen separately from `id_token_signed_response_alg`: `RS256` (the default for everything), `ES256`, or the opt-in post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive). Left out, a new client takes the tenant's `access_token_signed_response_alg`, except that a client whose ID token is ML-DSA gets the same ML-DSA value; the value is then kept: changing the tenant later does not change existing clients. Every API that verifies the token must support the algorithm; ML-DSA tokens are 3.6 to 6.6 KB in every `Authorization` header. _Added in 0.7.0._",
 				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -133,6 +140,7 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 		m.LoginPrompt = types.StringValue("default")
 	}
 	m.SigningAlg = optString(c.IDTokenSignedResponseAlg)
+	m.AccessAlg = optString(c.AccessTokenSignedResponseAlg)
 	m.Tags = tagsToMap(c.Tags)
 	m.Registration = types.StringValue(c.Registration)
 }
@@ -169,6 +177,9 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() {
 		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
+	}
+	if !plan.AccessAlg.IsUnknown() && !plan.AccessAlg.IsNull() {
+		body["accessTokenSignedResponseAlg"] = plan.AccessAlg.ValueString()
 	}
 	tg, d := tagsFromMap(ctx, plan.Tags)
 	resp.Diagnostics.Append(d...)
@@ -236,6 +247,9 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() && !plan.SigningAlg.Equal(st.SigningAlg) {
 		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
+	}
+	if !plan.AccessAlg.IsUnknown() && !plan.AccessAlg.IsNull() && !plan.AccessAlg.Equal(st.AccessAlg) {
+		body["accessTokenSignedResponseAlg"] = plan.AccessAlg.ValueString()
 	}
 	if !plan.Tags.IsUnknown() {
 		tg, d := tagsFromMap(ctx, plan.Tags)

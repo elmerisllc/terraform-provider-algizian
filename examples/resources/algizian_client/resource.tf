@@ -8,9 +8,11 @@ resource "algizian_client" "web" {
   # Where the end-session endpoint may send the person back to after sign-out.
   post_logout_redirect_uris = ["https://app.example.com/signed-out"]
 
-  # Signing algorithm of this client's tokens ("RS256" or "ES256"; "ML-DSA-44/65/87" is a post-quantum opt-in, only if your token library verifies it). Left out, a new client
-  # takes the tenant's value and keeps it.
-  id_token_signed_response_alg = "ES256"
+  # Signing algorithms of this client's ID token and access token, set separately ("RS256", the
+  # default, "ES256", or the opt-in post-quantum "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"). Left out,
+  # a new client takes the tenant's value and keeps it.
+  id_token_signed_response_alg     = "ES256"
+  access_token_signed_response_alg = "ES256"
 }
 
 resource "algizian_client" "mobile" {
