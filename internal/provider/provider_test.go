@@ -816,24 +816,21 @@ resource "algizian_client" "plain" {
 			},
 			{
 				Config: cfgC(`login_prompt = "always"
+  identity_claims = "id_token"
   id_token_signed_response_alg = "RS256"`),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("algizian_client.app", "login_prompt", "always"),
-					resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "RS256"),
-					resource.TestCheckResourceAttr("algizian_client.plain", "login_prompt", "default"),
-				),
-			},
-			{
-				Config: cfgC(`identity_claims = "id_token"`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("algizian_client.app", "identity_claims", "id_token"),
 					resource.TestCheckResourceAttr("algizian_client.plain", "identity_claims", "off"),
+					resource.TestCheckResourceAttr("algizian_client.app", "login_prompt", "always"),
+					resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "RS256"),
+					resource.TestCheckResourceAttr("algizian_client.plain", "login_prompt", "default"),
 				),
 			},
 			{Config: cfgC(`identity_claims = "everything"`), ExpectError: regexp.MustCompile(`identity_claims`)},
 			{Config: cfgC(`login_prompt = "sometimes"`), ExpectError: regexp.MustCompile(`login_prompt`)},
 			{Config: cfgC(`id_token_signed_response_alg = "HS256"`), ExpectError: regexp.MustCompile(`id_token_signed_response_alg`)},
 			{Config: cfgC(`login_prompt = "always"
+  identity_claims = "id_token"
   id_token_signed_response_alg = "RS256"`), PlanOnly: true},
 		},
 	})
