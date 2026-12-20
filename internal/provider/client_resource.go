@@ -45,6 +45,7 @@ type clientModel struct {
 	IdentityClaims types.String `tfsdk:"identity_claims"`
 	SigningAlg     types.String `tfsdk:"id_token_signed_response_alg"`
 	AccessAlg      types.String `tfsdk:"access_token_signed_response_alg"`
+	AccessFormat   types.String `tfsdk:"access_token_format"`
 	Tags           types.Map    `tfsdk:"tags"`
 	ClientSecret   types.String `tfsdk:"client_secret"`
 	Registration   types.String `tfsdk:"registration"`
@@ -115,6 +116,12 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Validators:    []validator.String{stringvalidator.OneOf("RS256", "ES256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"access_token_format": schema.StringAttribute{
+				Optional: true, Computed: true,
+				Description:   "Format of the access tokens of this client: `jwt` (the default: a signed `at+jwt` that your API verifies offline) or `opaque` (a short random reference token that your API checks at the introspection endpoint `/introspect`, with the client id and secret of a confidential client; revoked at once, carries no claims, and `access_token_signed_response_alg` then has no effect). Left out, a new client takes the tenant's value (`jwt` when the tenant has none) and the value is then kept. Needs an Algizian service that has the setting; an older service ignores the argument and keeps `jwt`.",
+				Validators:    []validator.String{stringvalidator.OneOf("jwt", "opaque")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 			"tags": schema.MapAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: tagsSchemaDescription, PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}},
 			"client_secret": schema.StringAttribute{
 				Computed: true, Sensitive: true,
@@ -151,6 +158,10 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 	}
 	m.SigningAlg = optString(c.IDTokenSignedResponseAlg)
 	m.AccessAlg = optString(c.AccessTokenSignedResponseAlg)
+	m.AccessFormat = types.StringValue(c.AccessTokenFormat)
+	if c.AccessTokenFormat == "" {
+		m.AccessFormat = types.StringValue("jwt")
+	}
 	m.Tags = tagsToMap(c.Tags)
 	m.Registration = types.StringValue(c.Registration)
 }
@@ -190,6 +201,9 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	if !plan.AccessAlg.IsUnknown() && !plan.AccessAlg.IsNull() {
 		body["accessTokenSignedResponseAlg"] = plan.AccessAlg.ValueString()
+	}
+	if !plan.AccessFormat.IsUnknown() && !plan.AccessFormat.IsNull() {
+		body["accessTokenFormat"] = plan.AccessFormat.ValueString()
 	}
 	tg, d := tagsFromMap(ctx, plan.Tags)
 	resp.Diagnostics.Append(d...)
@@ -260,6 +274,9 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 	if !plan.AccessAlg.IsUnknown() && !plan.AccessAlg.IsNull() && !plan.AccessAlg.Equal(st.AccessAlg) {
 		body["accessTokenSignedResponseAlg"] = plan.AccessAlg.ValueString()
+	}
+	if !plan.AccessFormat.IsUnknown() && !plan.AccessFormat.IsNull() && !plan.AccessFormat.Equal(st.AccessFormat) {
+		body["accessTokenFormat"] = plan.AccessFormat.ValueString()
 	}
 	if !plan.Tags.IsUnknown() {
 		tg, d := tagsFromMap(ctx, plan.Tags)

@@ -210,6 +210,7 @@ type OIDCClient struct {
 	IdentityClaims           string            `json:"identityClaims"`
 	IDTokenSignedResponseAlg string            `json:"idTokenSignedResponseAlg"`
 	AccessTokenSignedResponseAlg string        `json:"accessTokenSignedResponseAlg"`
+	AccessTokenFormat        string            `json:"accessTokenFormat"`
 	Registration             string            `json:"registration"`
 	ClientSecret             string            `json:"clientSecret"`
 }

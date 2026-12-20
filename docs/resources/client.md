@@ -72,6 +72,7 @@ output "web_client_secret" {
 
 ### Optional
 
+- `access_token_format` (String) Format of the access tokens of this client: `jwt` (the default: a signed `at+jwt` that your API verifies offline) or `opaque` (a short random reference token that your API checks at the introspection endpoint `/introspect`, with the client id and secret of a confidential client; revoked at once, carries no claims, and `access_token_signed_response_alg` then has no effect). Left out, a new client takes the tenant's value (`jwt` when the tenant has none) and the value is then kept. Needs an Algizian service that has the setting; an older service ignores the argument and keeps `jwt`.
 - `access_token_signed_response_alg` (String) Signing algorithm of the access tokens (`at+jwt`) of this client, chosen separately from `id_token_signed_response_alg`: `RS256` (the default for everything), `ES256`, or the opt-in post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive). Left out, a new client takes the tenant's `access_token_signed_response_alg`, except that a client whose ID token is ML-DSA gets the same ML-DSA value; the value is then kept: changing the tenant later does not change existing clients. Every API that verifies the token must support the algorithm; ML-DSA tokens are 3.6 to 6.6 KB in every `Authorization` header. _Added in 0.7.0._
 - `first_party` (Boolean) A first-party client skips the consent screen.
 - `grant_types` (Set of String) `authorization_code` and/or `refresh_token`.

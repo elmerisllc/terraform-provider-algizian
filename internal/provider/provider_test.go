@@ -832,6 +832,14 @@ resource "algizian_client" "plain" {
 			{Config: cfgC(`login_prompt = "always"
   identity_claims = "id_token"
   id_token_signed_response_alg = "RS256"`), PlanOnly: true},
+			{
+				Config: cfgC(`access_token_format = "opaque"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("algizian_client.app", "access_token_format", "opaque"),
+					resource.TestCheckResourceAttr("algizian_client.plain", "access_token_format", "jwt"),
+				),
+			},
+			{Config: cfgC(`access_token_format = "reference"`), ExpectError: regexp.MustCompile(`access_token_format`)},
 		},
 	})
 }
