@@ -775,11 +775,11 @@ resource "algizian_client" "app" {
 				resource.TestCheckResourceAttr("algizian_client.app", "id_token_signed_response_alg", "ML-DSA-65"),
 				resource.TestCheckResourceAttr("algizian_client.app", "access_token_signed_response_alg", "ML-DSA-65"),
 			)},
-			// left out again: the stored values stay, no change is planned
-			{Config: cfgA(``, `id_token_signed_response_alg = "ML-DSA-65"`), PlanOnly: true},
-			// the tenant takes RS256 or ES256 only
+			// the tenant takes RS256 or ES256 only, and the spelling is exact
 			{Config: cfgA(`access_token_signed_response_alg = "ML-DSA-65"`, ``), ExpectError: regexp.MustCompile(`access_token_signed_response_alg`)},
 			{Config: cfgA(``, `access_token_signed_response_alg = "es256"`), ExpectError: regexp.MustCompile(`access_token_signed_response_alg`)},
+			// left out again: the stored values stay, no change is planned
+			{Config: cfgA(``, `id_token_signed_response_alg = "ML-DSA-65"`), PlanOnly: true},
 		},
 	})
 }
