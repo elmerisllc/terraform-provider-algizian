@@ -42,6 +42,7 @@ type clientModel struct {
 	PostLogoutURIs types.List   `tfsdk:"post_logout_redirect_uris"`
 	MetadataClaims types.Set    `tfsdk:"metadata_claims"`
 	LoginPrompt    types.String `tfsdk:"login_prompt"`
+	IdentityClaims types.String `tfsdk:"identity_claims"`
 	SigningAlg     types.String `tfsdk:"id_token_signed_response_alg"`
 	AccessAlg      types.String `tfsdk:"access_token_signed_response_alg"`
 	Tags           types.Map    `tfsdk:"tags"`
@@ -97,6 +98,11 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Description: "`default` (the usual single sign-on) or `always`: every sign-in request of this client shows the sign-in screen, as if `prompt=login` were sent, even when the person has a live session, and `prompt=none` is answered with `login_required`. Use `always` for mobile apps whose sign-out cannot end the browser session. _Added in 0.6.0._",
 				Validators:  []validator.String{stringvalidator.OneOf("always", "default")},
 			},
+			"identity_claims": schema.StringAttribute{
+				Optional: true, Computed: true, Default: stringdefault.StaticString("off"),
+				Description: "Whether this client gets the person's linked sign-in identities as the claim `identities`, a list of `{provider, subject}` entries (for example the 17-digit Steam ID of a Steam sign-in): `off` (the default, no identity claim), `userinfo` (in the userinfo response) or `id_token` (in the userinfo response and in the ID token, which makes the token larger). Never in access tokens; an entry carries only the provider and the provider's id, no email address.",
+				Validators:  []validator.String{stringvalidator.OneOf("off", "userinfo", "id_token")},
+			},
 			"id_token_signed_response_alg": schema.StringAttribute{
 				Optional: true, Computed: true,
 				Description:   "Signing algorithm of the ID tokens of this client: `RS256` (the default for everything), `ES256`, or the opt-in post-quantum `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` (case-sensitive; only if the app's token library verifies ML-DSA and AKP keys). The access token has its own `access_token_signed_response_alg`. Left out, a new client takes the tenant's value (`RS256` when the tenant has none) and the value is then kept: changing the tenant later does not change existing clients. _Added in 0.6.0._",
@@ -139,6 +145,10 @@ func (m *clientModel) fill(c *client.OIDCClient) {
 	if c.LoginPrompt == "" {
 		m.LoginPrompt = types.StringValue("default")
 	}
+	m.IdentityClaims = types.StringValue(c.IdentityClaims)
+	if c.IdentityClaims == "" {
+		m.IdentityClaims = types.StringValue("off")
+	}
 	m.SigningAlg = optString(c.IDTokenSignedResponseAlg)
 	m.AccessAlg = optString(c.AccessTokenSignedResponseAlg)
 	m.Tags = tagsToMap(c.Tags)
@@ -173,7 +183,7 @@ func (r *clientResource) Create(ctx context.Context, req resource.CreateRequest,
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "type": plan.Type.ValueString(),
 		"firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required, "metadataClaims": claims,
-		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(),
+		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(), "identityClaims": plan.IdentityClaims.ValueString(),
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() {
 		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()
@@ -243,7 +253,7 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 	body := map[string]any{
 		"name": plan.Name.ValueString(), "redirectUris": uris, "firstParty": plan.FirstParty.ValueBool(), "grantTypes": grants, "requiredScopes": required, "metadataClaims": claims,
-		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(),
+		"postLogoutRedirectUris": logout, "loginPrompt": plan.LoginPrompt.ValueString(), "identityClaims": plan.IdentityClaims.ValueString(),
 	}
 	if !plan.SigningAlg.IsUnknown() && !plan.SigningAlg.IsNull() && !plan.SigningAlg.Equal(st.SigningAlg) {
 		body["idTokenSignedResponseAlg"] = plan.SigningAlg.ValueString()

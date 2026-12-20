@@ -207,6 +207,7 @@ type OIDCClient struct {
 	MetadataClaims           []string          `json:"metadataClaims"`
 	PostLogoutRedirectURIs   []string          `json:"postLogoutRedirectUris"`
 	LoginPrompt              string            `json:"loginPrompt"`
+	IdentityClaims           string            `json:"identityClaims"`
 	IDTokenSignedResponseAlg string            `json:"idTokenSignedResponseAlg"`
 	AccessTokenSignedResponseAlg string        `json:"accessTokenSignedResponseAlg"`
 	Registration             string            `json:"registration"`
