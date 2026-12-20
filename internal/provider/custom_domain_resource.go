@@ -47,7 +47,7 @@ func (r *customDomainResource) Schema(_ context.Context, _ resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "The custom domain of a tenant. Once it is `active` it is the issuer of the tenant (`iss` of every token), so decide it before any client or token depends on the tenant. " +
 			"Create the DNS record from `cname_name` and `cname_target` (for example with the Cloudflare provider) in the same configuration. " +
-			"Custom domains are an add-on of the organization's plan.",
+			"Custom domains are bought per domain; an organization the platform grants an unlimited allowance does not need to buy them.",
 		Attributes: map[string]schema.Attribute{
 			"id":       schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant":   schema.StringAttribute{Required: true, Description: "Slug of the tenant.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},

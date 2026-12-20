@@ -3,12 +3,12 @@
 page_title: "algizian_custom_domain Resource - algizian"
 subcategory: ""
 description: |-
-  The custom domain of a tenant. Once it is active it is the issuer of the tenant (iss of every token), so decide it before any client or token depends on the tenant. Create the DNS record from cname_name and cname_target (for example with the Cloudflare provider) in the same configuration. Custom domains are an add-on of the organization's plan.
+  The custom domain of a tenant. Once it is active it is the issuer of the tenant (iss of every token), so decide it before any client or token depends on the tenant. Create the DNS record from cname_name and cname_target (for example with the Cloudflare provider) in the same configuration. Custom domains are bought per domain; an organization the platform grants an unlimited allowance does not need to buy them.
 ---
 
 # algizian_custom_domain (Resource)
 
-The custom domain of a tenant. Once it is `active` it is the issuer of the tenant (`iss` of every token), so decide it before any client or token depends on the tenant. Create the DNS record from `cname_name` and `cname_target` (for example with the Cloudflare provider) in the same configuration. Custom domains are an add-on of the organization's plan.
+The custom domain of a tenant. Once it is `active` it is the issuer of the tenant (`iss` of every token), so decide it before any client or token depends on the tenant. Create the DNS record from `cname_name` and `cname_target` (for example with the Cloudflare provider) in the same configuration. Custom domains are bought per domain; an organization the platform grants an unlimited allowance does not need to buy them.
 
 ## Example Usage
 

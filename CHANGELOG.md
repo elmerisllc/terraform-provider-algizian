@@ -15,6 +15,8 @@ All notable changes to this provider, newest first. The format follows [Keep a C
 - `terraform import algizian_client_secret.<name> <tenant>/<client id>/<secret id>` imports a secret made through the API or the MCP. Only a hash is stored on the server, so an imported secret has no `value`. The secret a client had before it could hold several is listed with the id `legacy`.
 - `terraform destroy` removes only the secrets Terraform created or imported. A secret made elsewhere is never deleted, and the API refuses to delete the only secret that works (the destroy then stops with that message).
 
+- Descriptions follow Algizian's organization plans (`payg`, `internal`, `enterprise`): `algizian_email_settings` says that `sender = "platform"` is for internal and enterprise organizations and that a pay-as-you-go organization gets 403 and sets its own SMTP server (`sender = "own"`); `algizian_custom_domain` says domains are bought per domain. The provider has no organization resource and reads no plan or limit of an organization, so no attribute changed.
+
 ### Upgrade notes
 
 - Needs the Algizian service that has separate ID token and access token algorithms; an older service ignores the new attribute and the plan then keeps showing a difference. RS256 is the default for both tokens on the service now.

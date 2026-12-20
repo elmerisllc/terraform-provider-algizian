@@ -3,12 +3,12 @@
 page_title: "algizian_email_settings Resource - algizian"
 subcategory: ""
 description: |-
-  Email-code sign-in of a tenant. Creating it turns the email provider on; destroying it deletes the settings and the stored password and turns the provider off. Either send through your own SMTP server (sender = "own", TLS or STARTTLS only) or through the Algizian sender (sender = "platform", where offered, with caps).
+  Email-code sign-in of a tenant. Creating it turns the email provider on; destroying it deletes the settings and the stored password and turns the provider off. Either send through your own SMTP server (sender = "own", TLS or STARTTLS only) or through the Algizian sender (sender = "platform", with caps). The Algizian sender is for internal and enterprise organizations only: for a pay-as-you-go organization the API answers 403, so set your own SMTP server (sender = "own") there.
 ---
 
 # algizian_email_settings (Resource)
 
-Email-code sign-in of a tenant. Creating it turns the `email` provider on; destroying it deletes the settings and the stored password and turns the provider off. Either send through your own SMTP server (`sender = "own"`, TLS or STARTTLS only) or through the Algizian sender (`sender = "platform"`, where offered, with caps).
+Email-code sign-in of a tenant. Creating it turns the `email` provider on; destroying it deletes the settings and the stored password and turns the provider off. Either send through your own SMTP server (`sender = "own"`, TLS or STARTTLS only) or through the Algizian sender (`sender = "platform"`, with caps). The Algizian sender is for internal and enterprise organizations only: for a pay-as-you-go organization the API answers 403, so set your own SMTP server (`sender = "own"`) there.
 
 ## Example Usage
 
@@ -32,7 +32,7 @@ resource "algizian_email_settings" "myapp" {
 
 ### Required
 
-- `sender` (String) `own` or `platform`.
+- `sender` (String) `own` (your SMTP server; works for every organization) or `platform` (the Algizian sender; internal and enterprise organizations only, a pay-as-you-go organization gets 403).
 - `tenant` (String) Slug of the tenant.
 
 ### Optional

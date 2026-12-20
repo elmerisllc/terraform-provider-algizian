@@ -52,11 +52,11 @@ func (r *emailSettingsResource) Metadata(_ context.Context, req resource.Metadat
 func (r *emailSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Email-code sign-in of a tenant. Creating it turns the `email` provider on; destroying it deletes the settings and the stored password and turns the provider off. " +
-			"Either send through your own SMTP server (`sender = \"own\"`, TLS or STARTTLS only) or through the Algizian sender (`sender = \"platform\"`, where offered, with caps).",
+			"Either send through your own SMTP server (`sender = \"own\"`, TLS or STARTTLS only) or through the Algizian sender (`sender = \"platform\"`, with caps). The Algizian sender is for internal and enterprise organizations only: for a pay-as-you-go organization the API answers 403, so set your own SMTP server (`sender = \"own\"`) there.",
 		Attributes: map[string]schema.Attribute{
 			"id":     schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant": schema.StringAttribute{Required: true, Description: "Slug of the tenant.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"sender": schema.StringAttribute{Required: true, Description: "`own` or `platform`.", Validators: []validator.String{stringvalidator.OneOf("own", "platform")}},
+			"sender": schema.StringAttribute{Required: true, Description: "`own` (your SMTP server; works for every organization) or `platform` (the Algizian sender; internal and enterprise organizations only, a pay-as-you-go organization gets 403).", Validators: []validator.String{stringvalidator.OneOf("own", "platform")}},
 			"host":   schema.StringAttribute{Optional: true, Description: "SMTP host (own sender)."},
 			"port":   schema.Int64Attribute{Optional: true, Description: "465 or 587 (own sender).", Validators: []validator.Int64{int64validator.OneOf(465, 587)}},
 			"security": schema.StringAttribute{
